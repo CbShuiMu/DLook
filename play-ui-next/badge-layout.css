@@ -307,3 +307,87 @@ span.dlook-cart-bundle-tag { margin-inline-start: 3px; }
   font-size: 13px;
 }
 .cart_bill_content > .dlook-cart-campaigns > ul { padding: 8px 12px; }
+
+/* Share image buttons (share-image.js): the same blue as the other DLook buttons. */
+:is(.dlook-share-image, .dlook-share-thumb, .dlook-share-cart) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 4px 9px;
+  border: 0;
+  border-radius: 6px;
+  color: #fff !important;
+  background: #2147a1;
+  font: 700 12px/1.25 system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+:is(.dlook-share-image, .dlook-share-thumb, .dlook-share-cart):hover { background: #295bc8; }
+:is(.dlook-share-image, .dlook-share-thumb, .dlook-share-cart):focus-visible { outline: 2px solid #ffe197; outline-offset: -3px; }
+:is(.dlook-share-image, .dlook-share-thumb, .dlook-share-cart) > :is(img, svg) { display: block; flex: none; }
+:is(.dlook-share-image, .dlook-share-cart) > :is(img, svg.dlook-logo) { width: 42px; height: 14px; }
+.dlook-share-icon > svg { width: 18px; height: 18px; }
+:is(.dlook-share-image, .dlook-share-thumb, .dlook-share-cart)[data-state="working"] { cursor: progress; opacity: .65; }
+:is(.dlook-share-image, .dlook-share-thumb, .dlook-share-cart):is([data-state="copied"], [data-state="saved"]) { background: #1c7a4a; }
+.dlook-share-label[hidden] { display: none !important; }
+/* Computer product page: next to DLsite's share button, same height. */
+.dlook-share-slot:not(.dlook-share-bar) > .dlook-share-image { height: 30px; }
+/* Phone product page: a small square between the buy buttons and the favorite. */
+.dlook-share-bar { flex: none; }
+.dlook-share-bar > .dlook-share-image { width: 34px; height: 34px; padding: 0; }
+/* Wishlist: a round button in the cover's top-right corner. */
+.dlook-share-host { position: relative; }
+.dlook-share-thumb {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  /* Above the phone list's cover link (z-index 5). */
+  z-index: 7;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px #0000004d;
+}
+.dlook-share-thumb > svg { width: 16px; height: 16px; }
+/* Computer cart: between "Buy later" and the trash can, as wide as "Buy later". */
+.work_setting > .dlook-share-cart {
+  display: flex;
+  width: 100%;
+  min-height: 26px;
+  margin: 6px 0;
+  padding: 3px 5px;
+  gap: 4px;
+  font-size: 11px;
+}
+.work_setting > .dlook-share-cart > :is(img, svg.dlook-logo) { width: 33px; height: 11px; }
+.work_setting > .dlook-share-cart > svg:not(.dlook-logo) { width: 14px; height: 14px; }
+/* Phone cart: a compact button in the task row, before the trash can. */
+/* The task row is a fixed 15px line with items aligned to the top: let it grow and center. */
+dd.cart_item_foot:has(.dlook-share-role) { height: auto; }
+ul.cart_item_task:has(> .dlook-share-role) { align-items: center; }
+ul.cart_item_task:has(> .dlook-share-role) > li { flex-shrink: 0; }
+.dlook-share-role { display: flex; align-items: center; margin: 0 12px; padding: 0; line-height: 1; }
+.dlook-share-small { min-height: 0; height: 22px; padding: 0 7px; gap: 4px; font-size: 11px; line-height: 22px; }
+.dlook-share-small > :is(img, svg.dlook-logo) { width: 33px; height: 11px; }
+.dlook-share-small > svg:not(.dlook-logo) { width: 13px; height: 13px; }
+/* Status toast. */
+.dlook-share-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 88px;
+  z-index: 2147483647;
+  max-width: calc(100vw - 32px);
+  padding: 9px 16px;
+  border-radius: 999px;
+  color: #fff;
+  background: #2147a1f0;
+  box-shadow: 0 6px 24px #0000004d;
+  font: 600 13px/18px system-ui, sans-serif;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.dlook-share-toast[data-state="failed"] { background: #773747f0; }

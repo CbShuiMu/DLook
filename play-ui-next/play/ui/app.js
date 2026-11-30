@@ -42,12 +42,14 @@ export function parse(href = location.href) {
   const key = url.pathname + url.search + (url.hash === '#dlook-offline' ? url.hash : '');
   const route = { key, path, url, tab: null, depth: 0, name: 'native', params: {} };
   if (path === '/settings' && url.hash === '#dlook-offline') return { ...route, name: 'offline', tab: 'offline' };
-  if (path === '/' || path === '/library') return { ...route, name: 'library', tab: 'library', params: { view: 'works' } };
+  // Works / circles / voices share one page (key), so the view switch updates it in place
+  // instead of replacing the page.
+  if (path === '/' || path === '/library') return { ...route, key: '/library', name: 'library', tab: 'library', params: { view: 'works' } };
   if (segments[0] === 'library' && ['author', 'voice'].includes(segments[1])) {
     const view = segments[1] === 'author' ? 'circles' : 'voices';
     return segments[2] !== undefined
       ? { ...route, name: 'library', tab: 'library', depth: 1, params: { view, person: segments.slice(2).join('/') } }
-      : { ...route, name: 'library', tab: 'library', params: { view } };
+      : { ...route, key: '/library', name: 'library', tab: 'library', params: { view } };
   }
   if (segments[0] === 'library' && segments[1] === 'hidden') return { ...route, name: 'library', tab: 'library', depth: 1, params: { view: 'hidden' } };
   if (segments[0] === 'work' && /^(?:RJ|VJ|BJ)\d{6,10}$/.test(segments[1] ?? '')) {

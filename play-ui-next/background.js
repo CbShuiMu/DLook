@@ -59,3 +59,54 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   lookup([...new Set(ids)]).then(respond, () => respond({ error: true }));
   return true;
 });
+
+// Full record of one work for the share image (title, creators, price, affiliate link).
+// dlook.site allows about one /api request per 1.5 s per IP, so a 429 is retried once.
+async function lookupWork(id) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const url = new URL('https://dlook.site/api/lookup');
+    url.searchParams.set('ids', id);
+    const response = await fetch(url, {
+      credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', signal: AbortSignal.timeout(15000)
+    });
+    if (response.status === 429 || response.status === 503) {
+      const wait = Number(response.headers.get('Retry-After'));
+      await new Promise(resolve => setTimeout(resolve, Math.min(5000, Math.max(1600, (Number.isFinite(wait) ? wait : 2) * 1000))));
+      continue;
+    }
+    if (!response.ok) throw new Error('Work lookup failed');
+    const data = await response.json();
+    const item = Array.isArray(data?.items) ? data.items.find(entry => entry?.id === id) : null;
+    if (!item || typeof item.found !== 'boolean') throw new Error('Invalid lookup response');
+    return item;
+  }
+  throw new Error('Work lookup rate limited');
+}
+
+chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (sender.id !== chrome.runtime.id || message?.type !== 'work-lookup') return;
+  if (typeof message.id !== 'string' || !/^(?:RJ|BJ|VJ)\d{6,10}$/.test(message.id)) return;
+  lookupWork(message.id).then(item => respond({ item }), () => respond({ error: true }));
+  return true;
+});
+
+// The share image draws the cover on a canvas, so it must not come through the page
+// (dlook.site covers carry no CORS headers). Only DLook and DLsite image hosts are fetched.
+async function fetchCover(value) {
+  const url = new URL(value);
+  if (url.protocol !== 'https:' || !(url.hostname === 'dlook.site' || /(^|\.)dlsite\.jp$/.test(url.hostname))) throw new Error('host');
+  const response = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000) });
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  const blob = await response.blob();
+  if (!/^image\//.test(blob.type) || blob.size > 5 * 1024 * 1024) throw new Error('type');
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return `data:${blob.type};base64,${btoa(binary)}`;
+}
+
+chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (sender.id !== chrome.runtime.id || message?.type !== 'cover' || typeof message.url !== 'string') return;
+  fetchCover(message.url).then(dataUrl => respond({ dataUrl }), () => respond({ dataUrl: null }));
+  return true;
+});

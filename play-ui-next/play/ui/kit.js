@@ -154,6 +154,8 @@ export function menu(anchor, items, { title, align = 'end' } = {}) {
       type: 'button', role: item.checked === undefined ? 'menuitem' : 'menuitemradio', class: `menu-item ${item.destructive ? 'destructive' : ''}`,
       disabled: item.disabled,
       onclick: async () => {
+        // `immediate`: run inside the click itself, e.g. to open a window without being blocked.
+        if (item.immediate) { item.onSelect?.(); close(true); return; }
         await close(true);
         item.onSelect?.();
       },

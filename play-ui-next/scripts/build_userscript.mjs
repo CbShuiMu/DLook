@@ -70,6 +70,7 @@ const metadata = [
   '// @noframes',
   '// @grant        GM.xmlHttpRequest',
   '// @connect      dlook.site',
+  '// @connect      img.dlsite.jp',
   '// ==/UserScript==',
 ];
 
@@ -106,6 +107,7 @@ const buildSource = header => [
   'const dlookCardCss = ' + JSON.stringify(cardCss.trim()) + ';',
   'const dlookLayoutCss = ' + JSON.stringify(layoutCss.trim()) + ';',
   'const dlookLogoMarkup = ' + JSON.stringify(inlineLogo.trim()) + ';',
+  'const dlookShareLogoMarkup = ' + JSON.stringify(rawLogo.trim()) + ';',
   '',
   'function startStore() {',
   sources.map(code => code.trim()).join('\n\n'),

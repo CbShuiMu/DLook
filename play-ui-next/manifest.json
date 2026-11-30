@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extensionName__",
-  "version": "3.0.8",
+  "version": "3.1.0",
   "default_locale": "en",
   "description": "__MSG_extensionDescription__",
   "icons": { "128": "icon-128.png" },
@@ -20,7 +20,7 @@
       "https://*.dlsite.com/*/mypage/wishlist/*"
     ],
     "exclude_matches": ["https://play.dlsite.com/*"],
-    "js": ["language.js", "currency.js", "current-price.js", "platform.js", "wishlist-filter.js", "cart-campaigns.js", "purchase-offers.js", "content.js"],
+    "js": ["language.js", "currency.js", "current-price.js", "platform.js", "wishlist-filter.js", "cart-campaigns.js", "purchase-offers.js", "vendor/qrcode.js", "share-card.js", "share-image.js", "content.js"],
     "css": ["badge.css", "badge-layout.css"],
     "run_at": "document_end"
   }, {

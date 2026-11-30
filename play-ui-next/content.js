@@ -26,6 +26,9 @@
     cartRows, cartItemId, lookupProductInfo, createLogo: DLookPlatform.createLogo, schedule
   }) : null;
   const purchaseOffers = wishlistPage ? null : DLookPurchaseOffers.create(cartPage, touchPage);
+  const shareImage = DLookShareImage.create({
+    cartPage, wishlistPage, touchPage, cartRows, wishlistRows, cartItemId, productId, detailProductId
+  });
   const priceScope = cartPage ? '#show_cart, .cart_list, .type_cart, ' + DLookCartCampaigns.summarySelector + ', ' + DLookPurchaseOffers.cartBar
     : wishlistPage ? '._wishlist_work_list, .one_column_work_list' + (touchPage ? ', .n_work_list_item, #filter_drawer' : '')
     : '.c-purchaseSide__main, .c-purchaseBox, .c-purchaseBox__main, .c-purchaseBox__inner, .c-purchaseBox__priceInfo, .c-purchaseBottomBar, #work_buy_box, #work_buy_box_wrapper, #work_name, .c-productTitle, script[type="application/ld+json"]';
@@ -308,6 +311,7 @@
     wishlistFilter?.update(language, copy, mounted, currentQuotes);
     cartCampaigns?.update(language, copy);
     purchaseOffers?.update(language, copy);
+    shareImage.update(language, copy);
     for (let start = 0; start < needed.length; start += 50) void lookup(needed.slice(start, start + 50));
     for (let start = 0; start < missingQuotes.length; start += 50) void lookupCurrentQuotes(missingQuotes.slice(start, start + 50));
   }
@@ -324,12 +328,12 @@
   }
   function affectsPrice(record) {
     const element = record.target.nodeType === Node.ELEMENT_NODE ? record.target : record.target.parentElement;
-    if (element?.closest('.dlook-price-low, .dlook-wishlist-filter, .dlook-wishlist-filter-status, .dlook-cart-campaigns, .dlook-offer-link')) return false;
+    if (element?.closest('.dlook-price-low, .dlook-wishlist-filter, .dlook-wishlist-filter-status, .dlook-cart-campaigns, .dlook-offer-link, ' + DLookShareImage.selector)) return false;
     const inside = element?.closest(priceScope);
     if (record.type === 'characterData') return Boolean(inside);
     // A change on an ancestor can hide a price or turn a cart into a different list.
     if (record.type === 'attributes') return inside || element.querySelector(priceScope + ', .dlook-price-low');
-    const injected = '.dlook-price-low, .dlook-cart-campaigns, .dlook-offer-link';
+    const injected = '.dlook-price-low, .dlook-cart-campaigns, .dlook-offer-link, ' + DLookShareImage.selector;
     if (Array.from(record.removedNodes).some(node => node.matches?.(injected))) return true;
     if (inside) return record.removedNodes.length ||
       Array.from(record.addedNodes).some(node => !node.matches?.(injected));

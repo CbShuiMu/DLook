@@ -9,6 +9,7 @@ import * as prefs from '../../core/prefs.js';
 import { page } from '../page.js';
 import { coverImage } from '../cards.js';
 import * as api from '../../data/api.js';
+import { PLAY } from '../../core/http.js';
 import * as source from '../../data/source.js';
 import * as offline from '../../data/offline.js';
 import * as covers from '../../data/covers.js';
@@ -236,8 +237,22 @@ export async function create(app, route) {
       { label: hidden ? t('unhide') : t('hide'), icon: hidden ? 'eye' : 'eyeOff', onSelect: async () => {
         try { await state.setHidden(workno, !hidden); kit.toast(hidden ? t('unhiddenDone') : t('hiddenDone'), { icon: hidden ? 'eye' : 'eyeOff' }); } catch { kit.toast(t('updateFailed'), { icon: 'warning' }); }
       } },
+      // Hidden only once the work data says it cannot be downloaded (DLsite Play's own rule).
+      info?.downloadable === false ? null : { label: info?.pc_file_size ? `${t('zipDownload')} · ${formatBytes(info.pc_file_size)}` : t('zipDownload'), icon: 'download', immediate: true, onSelect: downloadZip },
       { label: t('openOfficial'), icon: 'external', onSelect: () => openOfficial(`/work/${workno}`) },
-    ], { title: titleNode.textContent });
+    ].filter(Boolean), { title: titleNode.textContent });
+  }
+  /**
+   * The original download of the whole work, as DLsite Play's file list offers it:
+   * /api/v3/download in a new tab. Phones and tablets get the smartphone download page
+   * when the work has one (method sp_page), everything else the ZIP archive.
+   */
+  function downloadZip() {
+    const touch = /iPhone|iPad|iPod|Android|Mobile/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+    const method = touch && info?.has_sp_download_content && info.app_type !== 'playbox' ? 'sp_page' : 'zip';
+    const url = new URL('/api/v3/download', PLAY);
+    url.search = new URLSearchParams({ workno, method }).toString();
+    window.open(url, '_blank', 'noopener,noreferrer');
   }
   /** Shows the official screen for this URL (DLook steps aside). */
   function openOfficial(path) {

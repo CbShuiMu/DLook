@@ -71,14 +71,19 @@ export async function create(app, route) {
 
   const toolbar = h('div', { class: 'library-tools' },
     h('div', { class: 'tools-row' }, isPerson || isHidden ? null : viewSwitch, search),
-    view === 'works' && !isPerson ? chips : null, syncLine);
-  if (route.params.view !== 'works' && !isPerson) toolbar.setAttribute('data-people', '');
+    isPerson ? null : chips, syncLine);
+  /** Toolbar and actions that differ between the works and the people views. */
+  function applyView() {
+    chips.hidden = view !== 'works';
+    sortButton.hidden = view !== 'works';
+    toolbar.toggleAttribute('data-people', view !== 'works' && !isPerson);
+  }
 
   const titleText = isHidden ? t('hidden') : isPerson ? params.person : t('library');
   const scaffold = page(app, {
     title: titleText,
     back: isPerson || isHidden ? (params.view === 'voices' ? '/library/voice' : params.view === 'circles' ? '/library/author' : '/') : undefined,
-    actions: [searchToggle, view === 'works' ? sortButton : null, moreButton].filter(Boolean),
+    actions: [searchToggle, sortButton, moreButton],
     toolbar,
     className: 'library',
   });
@@ -312,11 +317,30 @@ export async function create(app, route) {
   }
   const sync = state.get('sync');
   syncLine.hidden = !sync.running;
+  applyView();
   render();
+
+  /* ---------------- works / circles / voices switch (same page) */
+  const scrollPositions = new Map();
+  function switchView(next) {
+    if (next === view) return;
+    scrollPositions.set(view, scroller.scrollTop);
+    view = next;
+    viewSwitch.select(view);
+    applyView();
+    rerender.cancel?.();
+    render();
+    // Return to where this view was left; the first time, keep the toolbar where it is.
+    scroller.scrollTop = scrollPositions.get(view) ?? Math.min(scroller.scrollTop, scaffold.heading.offsetHeight);
+    if (!kit.reducedMotion.matches) results.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+  }
 
   return {
     node, scroller, title: titleText,
     focusSearch: () => { toolbar.setAttribute('data-search', ''); searchInput.focus(); },
+    update(next) {
+      if (!isPerson && !isHidden && ['works', 'circles', 'voices'].includes(next.params.view)) switchView(next.params.view);
+    },
     show() {
       // Tapping a segment moves the thumb on the page being left; reset it to this page's view.
       if (!isPerson && !isHidden) viewSwitch.select(view);

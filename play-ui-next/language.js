@@ -8,6 +8,7 @@ const DLookLanguage = (() => {
       noDiscount: '暂无折扣史低记录', free: '当前免费', history: '查看价格走势',
       cartCampaigns: '活动提示', cartCampaignWorks: count => `${count} 件作品适用`,
       buyWithOffer: '优惠购买', viewOffers: '查看优惠', viewCart: '查看购物车',
+      shareImage: '图片分享', shareImageWorking: '正在生成分享图…', shareImageCopied: '分享图已复制到剪贴板', shareImageSaved: '分享图已下载', shareImageFailed: '分享图生成失败，请稍后再试',
     },
     en: {
       language: 'Display language', auto: 'Match DLsite', low: 'Found for you', tag: 'At record low', loading: 'Loading…',
@@ -17,6 +18,7 @@ const DLookLanguage = (() => {
       noDiscount: 'No discount low on record', free: 'Currently free', history: 'View price history',
       cartCampaigns: 'Bundle offers', cartCampaignWorks: count => `${count} eligible ${count === 1 ? 'item' : 'items'}`,
       buyWithOffer: 'Shop offers', viewOffers: 'View offers', viewCart: 'View cart',
+      shareImage: 'Share image', shareImageWorking: 'Creating share image…', shareImageCopied: 'Share image copied to clipboard', shareImageSaved: 'Share image saved', shareImageFailed: 'Could not create the share image. Try again later.',
     },
     ja: {
       language: '表示言語', auto: 'DLsite に合わせる', low: 'お調べした価格', tag: '最安', loading: '確認中…',
@@ -26,6 +28,7 @@ const DLookLanguage = (() => {
       noDiscount: 'セール最安値の記録なし', free: '現在無料', history: '価格履歴を見る',
       cartCampaigns: 'キャンペーン情報', cartCampaignWorks: count => `対象作品 ${count}点`,
       buyWithOffer: 'お得に購入', viewOffers: '特典を見る', viewCart: 'カートを見る',
+      shareImage: '画像でシェア', shareImageWorking: 'シェア画像を作成中…', shareImageCopied: 'シェア画像をコピーしました', shareImageSaved: 'シェア画像を保存しました', shareImageFailed: 'シェア画像を作成できませんでした',
     },
     ko: {
       language: '표시 언어', auto: 'DLsite 언어 따르기', low: '확인한 가격', tag: '최저가', loading: '조회 중…',
@@ -35,6 +38,7 @@ const DLookLanguage = (() => {
       noDiscount: '할인 최저가 기록 없음', free: '현재 무료', history: '가격 기록 보기',
       cartCampaigns: '캠페인 안내', cartCampaignWorks: count => `대상 작품 ${count}개`,
       buyWithOffer: '할인 구매', viewOffers: '혜택 보기', viewCart: '장바구니 보기',
+      shareImage: '이미지 공유', shareImageWorking: '공유 이미지 생성 중…', shareImageCopied: '공유 이미지를 복사했습니다', shareImageSaved: '공유 이미지를 저장했습니다', shareImageFailed: '공유 이미지를 만들 수 없습니다',
     },
     th: {
       language: 'ภาษาที่แสดง', auto: 'ตามภาษา DLsite', low: 'ราคาที่ค้นพบ', tag: 'ต่ำสุด', loading: 'กำลังค้นหา…',
@@ -44,6 +48,7 @@ const DLookLanguage = (() => {
       noDiscount: 'ไม่มีบันทึกราคาต่ำสุดช่วงลดราคา', free: 'ฟรีในขณะนี้', history: 'ดูประวัติราคา',
       cartCampaigns: 'โปรโมชันซื้อชุด', cartCampaignWorks: count => `ใช้ได้กับ ${count} รายการ`,
       buyWithOffer: 'ซื้อในราคาโปรโมชัน', viewOffers: 'ดูโปรโมชัน', viewCart: 'ดูรถเข็น',
+      shareImage: 'แชร์รูปภาพ', shareImageWorking: 'กำลังสร้างรูปภาพ…', shareImageCopied: 'คัดลอกรูปภาพแล้ว', shareImageSaved: 'บันทึกรูปภาพแล้ว', shareImageFailed: 'สร้างรูปภาพไม่สำเร็จ',
     },
   };
   function siteLocale() {
