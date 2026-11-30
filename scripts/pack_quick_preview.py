@@ -8,6 +8,7 @@ update check to find it.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 from pathlib import Path
 import re
@@ -42,6 +43,22 @@ def main() -> int:
         for path in files:
             archive.write(path, f'{folder}/{path.relative_to(SOURCE).as_posix()}')
     print(f'{target} ({len(files)} files)')
+
+    # Chrome Web Store: the same files at the archive root, without the README.
+    store = OUTPUT / f'dlook-lite-chrome-store-{version}.zip'
+    with zipfile.ZipFile(store, 'w', zipfile.ZIP_DEFLATED) as archive:
+        for path in files:
+            if path.name != 'README.md':
+                archive.write(path, path.relative_to(SOURCE).as_posix())
+    print(store)
+
+    # Firefox (AMO) package and reviewer source.
+    spec = importlib.util.spec_from_file_location('build_firefox_lite', ROOT / 'scripts' / 'build_firefox_lite.py')
+    firefox = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(firefox)
+    package = firefox.build(SOURCE, OUTPUT)
+    print(package)
+    print(firefox.reviewer_source(ROOT / 'scripts' / 'build_firefox_lite.py', SOURCE, package))
     print(f'Release tag: quick-preview-v{version}')
     return 0
 

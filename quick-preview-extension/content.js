@@ -371,6 +371,7 @@
     info.append(target ? link(title, target, 'title') : el('div', 'title', title));
     const people = [];
     if (item.circle?.name) people.push([t('labelCircle'), item.circle.name]);
+    if (item.translator?.name) people.push([t('labelTranslator'), item.translator.name]);
     const authorNames = (item.authors || []).map(author => author?.name).filter(Boolean);
     if (authorNames.length && authorNames.join() !== item.circle?.name) people.push([t('labelAuthor'), authorNames.join(' / ')]);
     for (const [role, key] of ROLES) {
