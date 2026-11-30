@@ -40,31 +40,31 @@
 
   // ---- per-language copy; keys match both extensions' language codes ----
   const I18N = {
-    'zh-CN': { share: 'DLsite 作品分享', scan: '扫码查看作品', rating: '评分', sales: '销量', release: '发售', circle: '社团', voice: '声优',
+    'zh-CN': { translator: '翻译', genre: '分类', share: 'DLsite 作品分享', scan: '扫码查看作品', rating: '评分', sales: '销量', release: '发售', circle: '社团', voice: '声优',
       scenario: '剧本', illust: '插画', music: '音乐', language: '语言', price: '价格', now: '现价', recorded: 'DLook 记录史低', low: '史低价',
       newLow: '新史低', until: d => '优惠截至 ' + d, footer: d => '价格与史低数据来自 dlook.site · 生成于 ' + d, off: n => n + '% OFF',
       age: { 1: '全年龄', 2: 'R15', 3: 'R18' },
       category: { game: '游戏', comic: '漫画', illust: 'CG · 插画', novel: '小说', movie: '视频 · 动画', audio: '音声 · ASMR', music: '音乐', tool: '工具 · 软件', etc: '其他' },
       floor: { home: '全年龄', maniax: '男性向', pro: '商业 PC · R18', books: '商业书籍', girls: '女性向 TL/BL', bl: 'BL 同人', garumani: '女性向全年龄' } },
-    en: { share: 'Shared from DLsite', scan: 'Scan to view', rating: 'Rating', sales: 'Sales', release: 'Release', circle: 'Circle', voice: 'Voice',
+    en: { translator: 'Translator', genre: 'Genres', share: 'Shared from DLsite', scan: 'Scan to view', rating: 'Rating', sales: 'Sales', release: 'Release', circle: 'Circle', voice: 'Voice',
       scenario: 'Scenario', illust: 'Illustration', music: 'Music', language: 'Languages', price: 'Price', now: 'Now', recorded: 'DLook recorded low', low: 'At record low',
       newLow: 'New low', until: d => 'Sale ends ' + d, footer: d => 'Prices and record lows by dlook.site · ' + d, off: n => n + '% OFF',
       age: { 1: 'All ages', 2: 'R15', 3: 'R18' },
       category: { game: 'Games', comic: 'Manga', illust: 'CG & illustrations', novel: 'Novels', movie: 'Video', audio: 'Voice & ASMR', music: 'Music', tool: 'Tools', etc: 'Other' },
       floor: { home: 'All ages', maniax: 'Adult', pro: 'PC games R18', books: 'Books', girls: 'Female TL/BL', bl: 'BL doujin', garumani: 'Female all ages' } },
-    ja: { share: 'DLsite 作品シェア', scan: 'スキャンして作品を見る', rating: '評価', sales: '販売数', release: '販売日', circle: 'サークル', voice: '声優',
+    ja: { translator: '翻訳', genre: 'ジャンル', share: 'DLsite 作品シェア', scan: 'スキャンして作品を見る', rating: '評価', sales: '販売数', release: '販売日', circle: 'サークル', voice: '声優',
       scenario: 'シナリオ', illust: 'イラスト', music: '音楽', language: '対応言語', price: '価格', now: '現在価格', recorded: 'DLook 記録最安値', low: '最安値',
       newLow: '最安値更新', until: d => d + ' まで', footer: d => '価格・最安値データ：dlook.site · ' + d + ' 作成', off: n => n + '%OFF',
       age: { 1: '全年齢', 2: 'R15', 3: '18禁' },
       category: { game: 'ゲーム', comic: 'マンガ', illust: 'CG・イラスト', novel: 'ノベル', movie: '動画', audio: 'ボイス・ASMR', music: '音楽', tool: 'ツール', etc: 'その他' },
       floor: { home: '全年齢', maniax: '男性向け', pro: '美少女ゲーム', books: 'ブックス', girls: '女性向け', bl: 'BL', garumani: '乙女' } },
-    ko: { share: 'DLsite 작품 공유', scan: '스캔하여 작품 보기', rating: '평점', sales: '판매수', release: '발매일', circle: '서클', voice: '성우',
+    ko: { translator: '번역', genre: '장르', share: 'DLsite 작품 공유', scan: '스캔하여 작품 보기', rating: '평점', sales: '판매수', release: '발매일', circle: '서클', voice: '성우',
       scenario: '시나리오', illust: '일러스트', music: '음악', language: '언어', price: '가격', now: '현재가', recorded: 'DLook 기록 최저가', low: '최저가',
       newLow: '최저가 갱신', until: d => d + ' 까지', footer: d => '가격 및 최저가 데이터: dlook.site · ' + d, off: n => n + '% OFF',
       age: { 1: '전연령', 2: 'R15', 3: 'R18' },
       category: { game: '게임', comic: '만화', illust: 'CG · 일러스트', novel: '노벨', movie: '동영상', audio: '보이스 · ASMR', music: '음악', tool: '툴', etc: '기타' },
       floor: { home: '전연령', maniax: '남성향', pro: 'PC 게임 R18', books: '북스', girls: '여성향 TL/BL', bl: 'BL', garumani: '여성향 전연령' } },
-    th: { share: 'แชร์ผลงานจาก DLsite', scan: 'สแกนเพื่อดูผลงาน', rating: 'คะแนน', sales: 'ยอดขาย', release: 'วันขาย', circle: 'เซอร์เคิล', voice: 'นักพากย์',
+    th: { translator: 'ผู้แปล', genre: 'หมวดหมู่', share: 'แชร์ผลงานจาก DLsite', scan: 'สแกนเพื่อดูผลงาน', rating: 'คะแนน', sales: 'ยอดขาย', release: 'วันขาย', circle: 'เซอร์เคิล', voice: 'นักพากย์',
       scenario: 'บท', illust: 'ภาพประกอบ', music: 'ดนตรี', language: 'ภาษา', price: 'ราคา', now: 'ราคาปัจจุบัน', recorded: 'ราคาต่ำสุดที่ DLook บันทึก', low: 'ต่ำสุด',
       newLow: 'ต่ำสุดใหม่', until: d => 'สิ้นสุด ' + d, footer: d => 'ข้อมูลราคาจาก dlook.site · ' + d, off: n => 'ลด ' + n + '%',
       age: { 1: 'ทุกวัย', 2: 'R15', 3: 'R18' },
@@ -148,16 +148,23 @@
     // people (max 3 rows)
     y += 18;
     const people = [];
-    if (item.circle?.name) people.push([t.circle, item.circle.name]);
+    // Community translations: the circle is the original's, the translator shares its row.
+    // dlook.site sends the translator as { id, name }; DLsite pages may pass a plain name.
+    const translator = typeof item.translator === 'string' ? item.translator : item.translator?.name || '';
+    if (item.circle?.name) people.push([t.circle, item.circle.name + (translator ? `  ·  ${t.translator} ${translator}` : '')]);
+    else if (translator) people.push([t.translator, translator]);
     for (const [k, label] of ['voice', 'scenario', 'illust', 'music'].map(k => [k, t[k]]))
       if (item.creators?.[k]?.length) people.push([label, item.creators[k].slice(0, 4).join(' / ')]);
+    // Genre tags need room above the price panel: then only the two most useful people rows.
+    const genres = Array.isArray(item.genres) ? item.genres.filter(name => typeof name === 'string' && name.trim()) : [];
+    people.splice(genres.length ? 2 : 3);
     // label column fits the longest label in this language
     ctx.font = `500 30px ${FONT}`;
-    const LW = Math.max(100, ...people.slice(0, 3).map(([l]) => ctx.measureText(l).width + 28), ctx.measureText(t.language).width + 28);
+    const LW = Math.max(100, ...people.slice(0, 3).map(([l]) => ctx.measureText(l).width + 28), ctx.measureText(t.language).width + 28, ctx.measureText(t.genre).width + 28);
     for (const [label, value] of people.slice(0, 3)) {
       ctx.font = `500 30px ${FONT}`; ctx.fillStyle = C.sub; ctx.fillText(label, P, y);
       ctx.fillStyle = C.ink; ctx.fillText(wrap(ctx, value, W - P * 2 - LW, 1)[0], P + LW, y);
-      y += 48;
+      y += 44;
     }
 
     // tags
@@ -167,16 +174,37 @@
       x += chip(ctx, x, y, tag, item.ageCategory === '3' && tag === age
         ? { fill: '#e5344a', color: '#fff', bold: true } : { fill: C.blue, color: '#fff', bold: true }) + 14;
 
+    // Rows below the tags stop above the price panel; whatever does not fit is left out.
+    const limit = H - 120 - 228 - 16;
+    let next = y + 54 + 14;
+
     // language editions on their own row
     const langs = (item.languages || []).filter(code => LANG_NAMES[code]);
     const shown = langs.includes('CHI_HANS') || langs.includes('CHI_HANT') ? langs.filter(code => code !== 'CHI') : langs;
     if (shown.length) {
-      y += 54 + 18; x = P + LW;
+      y = next; x = P + LW;
       ctx.font = `500 30px ${FONT}`; ctx.fillStyle = C.sub; ctx.textBaseline = 'middle'; ctx.fillText(t.language, P, y + 24);
       for (const code of shown) {
         ctx.font = `600 26px ${FONT}`;
         if (x + ctx.measureText(LANG_NAMES[code]).width + 36 > W - P) { x = P + LW; y += 60; }
         x += chip(ctx, x, y, LANG_NAMES[code], { fill: '#fff', color: C.blue, bold: true, size: 26, h: 48, stroke: '#c9d8fb' }) + 12;
+      }
+      next = y + 48 + 14;
+    }
+
+    // DLsite genre tags (when the caller has them), up to the space left
+    if (genres.length && next + 44 <= limit) {
+      y = next; x = P + LW;
+      ctx.font = `500 30px ${FONT}`; ctx.fillStyle = C.sub; ctx.textBaseline = 'middle'; ctx.fillText(t.genre, P, y + 22);
+      for (const name of genres) {
+        const text = '# ' + name.trim();
+        ctx.font = `500 24px ${FONT}`;
+        const w = ctx.measureText(text).width + 40;
+        if (x + w > W - P) {
+          if (y + 52 + 44 > limit) break;
+          x = P + LW; y += 52;
+        }
+        x += chip(ctx, x, y, text, { fill: '#eef3ff', color: '#2f4a7a', size: 24, h: 44 }) + 10;
       }
     }
 

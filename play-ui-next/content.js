@@ -26,9 +26,15 @@
     cartRows, cartItemId, lookupProductInfo, createLogo: DLookPlatform.createLogo, schedule
   }) : null;
   const purchaseOffers = wishlistPage ? null : DLookPurchaseOffers.create(cartPage, touchPage);
-  const shareImage = DLookShareImage.create({
-    cartPage, wishlistPage, touchPage, cartRows, wishlistRows, cartItemId, productId, detailProductId
-  });
+  // Optional: if the share buttons cannot start, the price cards still must.
+  let shareImage = { update() {} };
+  try {
+    shareImage = DLookShareImage.create({
+      cartPage, wishlistPage, touchPage, cartRows, wishlistRows, cartItemId, productId, detailProductId
+    });
+  } catch (error) {
+    console.warn('DLook share image:', error);
+  }
   const priceScope = cartPage ? '#show_cart, .cart_list, .type_cart, ' + DLookCartCampaigns.summarySelector + ', ' + DLookPurchaseOffers.cartBar
     : wishlistPage ? '._wishlist_work_list, .one_column_work_list' + (touchPage ? ', .n_work_list_item, #filter_drawer' : '')
     : '.c-purchaseSide__main, .c-purchaseBox, .c-purchaseBox__main, .c-purchaseBox__inner, .c-purchaseBox__priceInfo, .c-purchaseBottomBar, #work_buy_box, #work_buy_box_wrapper, #work_name, .c-productTitle, script[type="application/ld+json"]';
@@ -311,9 +317,10 @@
     wishlistFilter?.update(language, copy, mounted, currentQuotes);
     cartCampaigns?.update(language, copy);
     purchaseOffers?.update(language, copy);
-    shareImage.update(language, copy);
     for (let start = 0; start < needed.length; start += 50) void lookup(needed.slice(start, start + 50));
     for (let start = 0; start < missingQuotes.length; start += 50) void lookupCurrentQuotes(missingQuotes.slice(start, start + 50));
+    // Last, so the price lookups above are already on their way whatever happens here.
+    try { shareImage.update(language, copy); } catch (error) { console.warn('DLook share image:', error); }
   }
 
   function schedule() {

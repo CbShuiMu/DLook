@@ -43,9 +43,56 @@ const DLookShareImage = (() => {
     return 'https://www.dlsite.com/home/work/=/product_id/' + item.id + '.html';
   }
 
+  // DLsite's own work API (same origin on these pages) has what DLook's lookup lacks:
+  // genre tags in the page language, full creator lists, and a translation's original work.
+  const LOCALES = { 'zh-CN': 'zh_CN', ja: 'ja_JP', en: 'en_US', ko: 'ko_KR', th: 'th_TH' };
+  async function dlsiteWork(id, language) {
+    const floor = (location.pathname.split('/')[1] || 'home').replace(/-touch$/, '');
+    const url = new URL(`/${floor}/api/=/product.json`, location.origin);
+    url.search = new URLSearchParams({ workno: id, locale: LOCALES[language] || 'en_US' });
+    const response = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(8000) });
+    if (!response.ok) throw new Error('DLsite work lookup failed');
+    const data = await response.json();
+    const work = Array.isArray(data) ? data.find(entry => entry?.workno === id) : null;
+    if (!work) throw new Error('DLsite work missing');
+    return work;
+  }
+
+  const ROLES = { voice_by: 'voice', scenario_by: 'scenario', illust_by: 'illust', music_by: 'music' };
+  async function enrich(item, id, language) {
+    let work;
+    try { work = await dlsiteWork(id, language); } catch { return item; }
+    const extra = { ...item };
+    const genres = (work.genres || []).map(genre => genre?.name).filter(name => typeof name === 'string' && name);
+    if (genres.length) extra.genres = genres;
+    if (!Object.keys(item.creators || {}).length && work.creaters && typeof work.creaters === 'object') {
+      const creators = {};
+      for (const [key, role] of Object.entries(ROLES)) {
+        const names = (work.creaters[key] || []).map(person => person?.name).filter(Boolean);
+        if (names.length) creators[role] = names;
+      }
+      if (Object.keys(creators).length) extra.creators = creators;
+    }
+    // A community translation is sold under the translator's name; show the original circle.
+    const info = work.translation_info;
+    const original = typeof info?.original_workno === 'string' && info.original_workno !== id && /^(?:RJ|BJ|VJ)\d{6,10}$/.test(info.original_workno)
+      ? info.original_workno : null;
+    if (original && !info.is_original) {
+      try {
+        const source = await dlsiteWork(original, language);
+        if (source.maker_name) {
+          extra.circle = { id: source.maker_id ?? null, name: source.maker_name };
+          if (work.maker_name && work.maker_name !== source.maker_name) extra.translator = work.maker_name;
+        }
+      } catch { /* keep the circle DLook gave */ }
+    }
+    return extra;
+  }
+
   async function makeImage(id, language) {
-    const item = await DLookPlatform.lookupWork(id);
-    if (!item?.found) throw new Error('not found');
+    const found = await DLookPlatform.lookupWork(id);
+    if (!found?.found) throw new Error('not found');
+    const item = await enrich(found, id, language);
     // Covers may come from dlook.site, which sends no CORS headers: the platform downloads
     // them outside the page so the canvas stays exportable.
     const source = coverUrl(item.imageUrl);
@@ -187,7 +234,9 @@ const DLookShareImage = (() => {
         // Phone and computer lists name the cover box differently; the "⋮" menu and the cover
         // link both sit directly in it.
         const thumb = row.querySelector('dt.work_thumb, dt.n_work_thumb, .n_work_thumb, .work_thumb, .search_img') ||
-          row.querySelector('.operations')?.parentElement || row.querySelector('a:has(> img), a:has(> picture)')?.parentElement;
+          row.querySelector('.operations')?.parentElement ||
+          // No :has() here: older Safari throws on it.
+          Array.from(row.querySelectorAll('a')).find(a => a.querySelector(':scope > img, :scope > picture'))?.parentElement;
         if (!id || !thumb) continue;
         thumb.classList.add('dlook-share-host');
         place(thumb, ':scope > .dlook-share-thumb', id,
@@ -222,11 +271,16 @@ const DLookShareImage = (() => {
       }
     }
 
+    // An optional extra: a page layout it does not expect must never break the price cards.
     function mount() {
       if (!copy) return;
-      if (cartPage) cart();
-      else if (wishlistPage) wishlist();
-      else detail();
+      try {
+        if (cartPage) cart();
+        else if (wishlistPage) wishlist();
+        else detail();
+      } catch (error) {
+        console.warn('DLook share image:', error);
+      }
     }
 
     // The page re-renders its rows and bars on its own; put the buttons back when it does.
