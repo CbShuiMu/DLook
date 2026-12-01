@@ -68,6 +68,16 @@
 
 [扩展源码](play-ui-next) · [历史低价 API](docs/price-lows-api.md)
 
+### 三种史低卡片
+
+扩展使用三种卡片样式，展示当前售价与 DLook 已记录最低价之间的关系。
+
+<p align="center">
+  <img src="docs/assets/dlook-price-cards-zh-CN.png" alt="三种 DLsite 扩展卡片：新史低表示当前售价低于此前记录最低价；史低表示当前售价与记录最低价相同；记录低价展示已记录最低价，当前售价未被确认为达到该低价。" width="100%" />
+</p>
+
+图中价格仅作演示，史低仅指 DLook 已收录的价格记录范围。
+
 ## 历史低价 API
 
 可使用 `GET /api/price-lows` 按 DLsite 商品编号查询 DLook 已记录的最低价及对应折扣。请求示例、返回字段和错误码见 [DLook 历史低价 API](docs/price-lows-api.md)。
