@@ -1,3 +1,5 @@
+<p align="center"><strong>简体中文</strong> · <a href="README.ja.md" lang="ja">日本語</a></p>
+
 <p align="center">
   <a href="https://dlook.site">
     <img src="docs/assets/dlook-banner.png" alt="DLook — 发现作品，也发现好价格" width="100%" />
