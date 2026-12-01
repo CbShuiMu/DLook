@@ -68,6 +68,16 @@ After you sign in to DLsite Play, DLook provides bottom navigation for Library, 
 
 [Extension source](play-ui-next) · [Historical low API (Chinese)](docs/price-lows-api.md)
 
+### Three price card states
+
+The extension uses three card styles to show how the current price compares with DLook's recorded low.
+
+<p align="center">
+  <img src="docs/assets/dlook-price-cards-en.png" alt="Three DLsite extension cards: New low for a current price below the previous recorded minimum, At record low for a matching price, and Recorded low for the stored minimum when the current price is not confirmed at that level." width="100%" />
+</p>
+
+Prices in the illustration are examples. Historical lows cover only the price records collected by DLook.
+
 ## Historical low API
 
 Use `GET /api/price-lows` to look up DLook's recorded lowest prices and corresponding discounts by DLsite product ID. See the [DLook historical low API documentation (Chinese)](docs/price-lows-api.md) for request examples, response fields, and error codes.

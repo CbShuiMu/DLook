@@ -68,6 +68,16 @@ DLsite Playにログインすると、DLookの下部ナビゲーションから�
 
 [拡張機能のソースコード](play-ui-next) · [過去最安値API（中国語）](docs/price-lows-api.md)
 
+### 3種類の最安値カード
+
+拡張機能では、現在価格とDLookに記録された最安値の関係を、3種類のカードで表示します。
+
+<p align="center">
+  <img src="docs/assets/dlook-price-cards-ja.png" alt="DLsite拡張機能の3種類のカード。最安値更新：現在価格が以前の記録最安値を下回る。最安：現在価格が記録最安値と同じ。記録最安値：現在価格が最安値とは確認できない場合に、記録済みの最安値を表示。" width="100%" />
+</p>
+
+価格は表示例です。最安値はDLookが収集した価格記録の範囲内のものです。
+
 ## 過去最安値API
 
 `GET /api/price-lows`でDLsiteの商品番号を指定し、DLookに記録された最安値と対応する割引率を取得できます。リクエスト例、レスポンスの項目、エラーコードは[DLook過去最安値API（中国語）](docs/price-lows-api.md)を参照してください。
