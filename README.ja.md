@@ -1,4 +1,4 @@
-<p align="center"><a href="README.md" lang="zh-CN">简体中文</a> · <strong>日本語</strong></p>
+<p align="center"><a href="README.md" lang="en">English</a> · <a href="README.zh-CN.md" lang="zh-CN">简体中文</a> · <strong>日本語</strong></p>
 
 <p align="center">
   <a href="https://dlook.site">
