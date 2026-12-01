@@ -213,7 +213,8 @@ a.dlook-offer-link.dlook-bottom-offer {
 .c-purchaseBox__inner:has(> .dlook-price-low) .c-purchaseBox__priceInfo { grid-area: 1 / 1; }
 .c-purchaseBox__inner:has(> .dlook-price-low) > .c-purchaseBox__sub { grid-area: 1 / 2; width: auto; }
 .c-purchaseBox__inner > .dlook-price-low { grid-area: 2 / 1 / auto / -1; margin: 0; }
-.c-purchaseBox__inner:has(> .dlook-price-low) .c-purchaseBox__labels { grid-area: 3 / 1 / auto / -1; }
+.c-purchaseBox__inner > .dlook-media-tags { grid-area: 3 / 1 / auto / -1; margin: 0; }
+.c-purchaseBox__inner:has(> .dlook-price-low) .c-purchaseBox__labels { grid-area: 4 / 1 / auto / -1; }
 .c-purchaseBox__inner:has(> .dlook-price-low) .c-purchaseBox__labels:empty { display: none; }
 
 /* On desktop the campaign lives inside the title. Grid keeps all native nodes
@@ -286,8 +287,8 @@ a.dlook-offer-link.dlook-bottom-offer {
   border-top: 1px solid #b6dfff45;
 }
 .dlook-cart-campaign-count { display: block; color: #b6dfff; }
-:is(.work_genre, .n_work_option, .n_work_genre_tags):has(> .dlook-cart-bundle-tag) { flex-wrap: wrap; }
-:is(.cart_list_item, ._cart_item) :is(span.dlook-cart-bundle-tag, span.type_matome.__target:not([hidden])) {
+:is(.work_genre, .n_work_option, .n_work_genre_tags, .icon_wrap):has(> :is(.dlook-cart-bundle-tag, .dlook-cart-media-tag)) { flex-wrap: wrap; }
+:is(.cart_list_item, ._cart_item) :is(.dlook-cart-bundle-tag, span.type_matome.__target:not([hidden])) {
   display: inline-block;
   box-sizing: border-box;
   max-width: 100%;
@@ -300,7 +301,9 @@ a.dlook-offer-link.dlook-bottom-offer {
   vertical-align: middle;
   white-space: normal;
 }
-span.dlook-cart-bundle-tag { margin-inline-start: 3px; }
+.dlook-cart-bundle-tag { margin-inline-start: 3px; }
+/* As a link the tag must keep its white text against DLsite's link colours. */
+:is(.cart_list_item, ._cart_item) a.dlook-cart-bundle-tag:is(:link, :visited, :hover) { color: #fff !important; text-decoration: none !important; }
 [data-dlook-bundle-source] { display: none !important; }
 .cart_bill_content > .dlook-cart-campaigns {
   width: 100%;
@@ -391,3 +394,115 @@ ul.cart_item_task:has(> .dlook-share-role) > li { flex-shrink: 0; }
   pointer-events: none;
 }
 .dlook-share-toast[data-state="failed"] { background: #773747f0; }
+
+/* Subtitle (VTT) and script (TXT) hints found in the work description. */
+.dlook-media-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+  white-space: normal;
+}
+.dlook-wishlist-media-tags { flex: none; grid-column: 1 / -1; margin: 5px 0 3px; }
+.dlook-media-tag,
+:is(.cart_list_item, ._cart_item) span.dlook-cart-media-tag {
+  display: inline-block;
+  box-sizing: border-box;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 3px;
+  color: #fff;
+  background: #1f8a4c;
+  font: 600 11px/18px system-ui, sans-serif;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+span.dlook-cart-media-tag { margin-inline-start: 3px; }
+.dlook-media-tag.dlook-media-missing,
+:is(.cart_list_item, ._cart_item) span.dlook-cart-media-tag.dlook-media-missing { background: #c62f3e; }
+
+/* Final purchase page: coupon count to the left of DLsite's confirm button. */
+.payment_button_box:has(> .dlook-coupon-reminder) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: stretch;
+  gap: 8px;
+  & > * { grid-column: 1 / -1; }
+  & > .dlook-coupon-reminder { grid-column: 1; grid-row: 1; }
+  & > :is(button, input[type="submit"]).payment_confirm { grid-column: 2; grid-row: 1; width: 100%; min-width: 0; margin: 0; }
+}
+/* Touch: fixed bottom bar. Only one confirm input is visible at a time. */
+.work_cart_column_container .btn_01:has(> .dlook-coupon-reminder) {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: stretch;
+  gap: 8px;
+  & > * { grid-column: 2; grid-row: 1; width: 100%; min-width: 0; margin: 0; }
+  & > .dlook-coupon-reminder { grid-column: 1; grid-row: 1; }
+}
+button.dlook-coupon-reminder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 40px;
+  margin: 0;
+  padding: 4px 6px;
+  border: 0 !important;
+  border-radius: 6px;
+  color: #fff;
+  background: #2147a1;
+  font: 700 13px/1.25 system-ui, sans-serif;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+/* DLsite's touch bar paints every button in .btn_01 orange. :is(#id) raises specificity
+   above the site's rules so the card keeps DLook's blue. */
+button.dlook-coupon-reminder:is(#dlook-coupon-reminder, *) {
+  border: 0 !important;
+  color: #fff !important;
+  background: #2147a1 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+button.dlook-coupon-reminder:is(#dlook-coupon-reminder, *):hover { background: #295bc8 !important; }
+.dlook-coupon-reminder > span { color: #fff !important; }
+button.dlook-coupon-reminder:focus-visible { outline: 2px solid #ffe197; outline-offset: -3px; }
+.dlook-coupon-reminder > :is(img, svg) { display: block; flex: none; width: 45px; height: 15px; margin: 0; }
+.dlook-coupon-reminder.dlook-coupon-bar { flex-direction: row; gap: 6px; font-size: 12px; }
+
+/* Bundle ("set discount") tag on product and wishlist pages; links to the campaign page. */
+a.dlook-bundle-tag,
+:is(.cart_list_item, ._cart_item) a.dlook-cart-bundle-tag {
+  text-decoration: none;
+  cursor: pointer;
+}
+a.dlook-bundle-tag {
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 0 6px;
+  border-radius: 3px;
+  color: #fff !important;
+  background: #2147a1;
+  font: 600 11px/18px system-ui, sans-serif;
+  white-space: normal;
+  vertical-align: middle;
+}
+:is(a.dlook-bundle-tag, a.dlook-cart-bundle-tag)::after { content: " ›"; }
+:is(a.dlook-bundle-tag, :is(.cart_list_item, ._cart_item) a.dlook-cart-bundle-tag):hover { background: #295bc8; color: #fff !important; text-decoration: none; }
+:is(a.dlook-bundle-tag, a.dlook-cart-bundle-tag):focus-visible { outline: 2px solid #ffe197; outline-offset: 1px; }
+.dlook-tag-break { flex-basis: 100%; height: 0; }
+/* Touch: a taller target for the link. */
+.dlook-media-tags[data-layout] a.dlook-bundle-tag,
+.n_cart a.dlook-cart-bundle-tag { padding-block: 3px; }

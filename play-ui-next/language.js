@@ -8,6 +8,8 @@ const DLookLanguage = (() => {
       noDiscount: '暂无折扣史低记录', free: '当前免费', history: '查看价格走势',
       cartCampaigns: '活动提示', cartCampaignWorks: count => `${count} 件作品适用`,
       buyWithOffer: '优惠购买', viewOffers: '查看优惠', viewCart: '查看购物车',
+      subtitles: '字幕', script: '台本',
+      couponAvailable: count => `${count}张可用优惠券`, bundleTag: '自选组合折扣',
       shareImage: '图片分享', shareImageWorking: '正在生成分享图…', shareImageCopied: '分享图已复制到剪贴板', shareImageSaved: '分享图已下载', shareImageFailed: '分享图生成失败，请稍后再试',
     },
     en: {
@@ -18,6 +20,8 @@ const DLookLanguage = (() => {
       noDiscount: 'No discount low on record', free: 'Currently free', history: 'View price history',
       cartCampaigns: 'Bundle offers', cartCampaignWorks: count => `${count} eligible ${count === 1 ? 'item' : 'items'}`,
       buyWithOffer: 'Shop offers', viewOffers: 'View offers', viewCart: 'View cart',
+      subtitles: 'Subtitles', script: 'Script',
+      couponAvailable: count => `${count} usable ${count === 1 ? 'coupon' : 'coupons'}`, bundleTag: 'Bundle discount',
       shareImage: 'Share image', shareImageWorking: 'Creating share image…', shareImageCopied: 'Share image copied to clipboard', shareImageSaved: 'Share image saved', shareImageFailed: 'Could not create the share image. Try again later.',
     },
     ja: {
@@ -28,6 +32,8 @@ const DLookLanguage = (() => {
       noDiscount: 'セール最安値の記録なし', free: '現在無料', history: '価格履歴を見る',
       cartCampaigns: 'キャンペーン情報', cartCampaignWorks: count => `対象作品 ${count}点`,
       buyWithOffer: 'お得に購入', viewOffers: '特典を見る', viewCart: 'カートを見る',
+      subtitles: '字幕', script: '台本',
+      couponAvailable: count => `使えるクーポン${count}枚`, bundleTag: 'セット割',
       shareImage: '画像でシェア', shareImageWorking: 'シェア画像を作成中…', shareImageCopied: 'シェア画像をコピーしました', shareImageSaved: 'シェア画像を保存しました', shareImageFailed: 'シェア画像を作成できませんでした',
     },
     ko: {
@@ -38,6 +44,8 @@ const DLookLanguage = (() => {
       noDiscount: '할인 최저가 기록 없음', free: '현재 무료', history: '가격 기록 보기',
       cartCampaigns: '캠페인 안내', cartCampaignWorks: count => `대상 작품 ${count}개`,
       buyWithOffer: '할인 구매', viewOffers: '혜택 보기', viewCart: '장바구니 보기',
+      subtitles: '자막', script: '대본',
+      couponAvailable: count => `사용 가능 쿠폰 ${count}장`, bundleTag: '세트 할인',
       shareImage: '이미지 공유', shareImageWorking: '공유 이미지 생성 중…', shareImageCopied: '공유 이미지를 복사했습니다', shareImageSaved: '공유 이미지를 저장했습니다', shareImageFailed: '공유 이미지를 만들 수 없습니다',
     },
     th: {
@@ -48,6 +56,8 @@ const DLookLanguage = (() => {
       noDiscount: 'ไม่มีบันทึกราคาต่ำสุดช่วงลดราคา', free: 'ฟรีในขณะนี้', history: 'ดูประวัติราคา',
       cartCampaigns: 'โปรโมชันซื้อชุด', cartCampaignWorks: count => `ใช้ได้กับ ${count} รายการ`,
       buyWithOffer: 'ซื้อในราคาโปรโมชัน', viewOffers: 'ดูโปรโมชัน', viewCart: 'ดูรถเข็น',
+      subtitles: 'คำบรรยาย', script: 'บท',
+      couponAvailable: count => `คูปองที่ใช้ได้ ${count} ใบ`, bundleTag: 'ร่วมส่วนลดชุด',
       shareImage: 'แชร์รูปภาพ', shareImageWorking: 'กำลังสร้างรูปภาพ…', shareImageCopied: 'คัดลอกรูปภาพแล้ว', shareImageSaved: 'บันทึกรูปภาพแล้ว', shareImageFailed: 'สร้างรูปภาพไม่สำเร็จ',
     },
   };

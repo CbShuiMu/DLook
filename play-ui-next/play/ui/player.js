@@ -10,6 +10,7 @@ import * as kit from './kit.js';
 import * as offline from '../data/offline.js';
 import * as progress from '../data/progress.js';
 import * as covers from '../data/covers.js';
+import * as userCaptions from '../data/user-captions.js';
 import { timeline } from './captions.js';
 
 const RATES = [0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
@@ -49,6 +50,8 @@ export function createPlayer(app, root) {
   let selection;                // { queue, index, returnHref }
   let order = [], shuffle = false, repeat = 'off';
   let playingUrls = [], playingLocalVideo = false, report, requestId = 0;
+  // officialCues: from the work; userRecord: captions the user imported for this track.
+  let officialCues = [], userRecord = null;
   let cues = [], coverUrl = null, coverKey = null, expanded = false;
   let sleepDeadline = 0, sleepEnd = false, sleepTimer;
 
@@ -80,7 +83,9 @@ export function createPlayer(app, root) {
   fullArt.append(media);
   const captionsPane = h('div', { class: 'captions-pane', hidden: true });
   const captionsOutput = h('div', { class: 'captions-out' });
-  captionsPane.append(captionsOutput, h('p', { class: 'captions-empty', text: t('noCaptions') }));
+  captionsPane.append(captionsOutput, h('div', { class: 'captions-empty' },
+    h('p', { text: t('noCaptions') }),
+    kit.pill('captions', t('importCaptions'), () => { const item = currentItem(); if (item) importFor(item); }, { tone: 'soft', className: 'captions-import' })));
   const renderCaptions = timeline(captionsOutput, { scrollContainer: captionsPane, onSeek: time => seek(time) });
   const queuePane = h('div', { class: 'queue-pane', hidden: true });
   const fullTitle = h('h2', { class: 'np-title' });
@@ -273,12 +278,48 @@ export function createPlayer(app, root) {
       { label: shuffle ? `${t('shuffle')} ✓` : t('shuffle'), icon: 'shuffle', checked: shuffle, onSelect: () => setShuffle(!shuffle) },
       { label: t(repeat === 'off' ? 'repeatOff' : repeat === 'all' ? 'repeatAll' : 'repeatOne'), icon: repeat === 'one' ? 'repeatOne' : 'repeat', onSelect: () => cycleRepeat() },
       'separator',
+      ...captionMenuItems(item),
+      'separator',
       { label: localized(item.work.name) || item.work.title, hint: t('details'), icon: 'library', onSelect: () => openWork() },
       selection?.returnHref ? { label: t('fromQueue'), icon: 'back', onSelect: () => { setExpanded(false); app.go(selection.returnHref); } } : null,
       'separator',
       { label: t('close'), icon: 'close', destructive: true, onSelect: () => stop() },
     ], { title: item.track.name });
   }
+
+  /* ---------------------------------------------------------------- imported captions */
+  function pathOf(item) { return item.track.path ?? offline.trackPath(item.track); }
+  function captionMenuItems(item) {
+    const workno = item.work.workno, path = pathOf(item);
+    const offset = Number(userRecord?.offset) || 0;
+    const shift = delta => userCaptions.setOffset(workno, path, offset + delta)
+      .then(next => next && kit.toast(t('captionOffset', next.offset), { icon: 'captions', duration: 1400 }));
+    return [
+      { label: userRecord ? t('replaceCaptions') : t('importCaptions'), hint: userRecord?.name, icon: 'captions', immediate: true, onSelect: () => importFor(item) },
+      userRecord ? { label: t('captionsEarlier'), hint: offset ? t('captionOffset', offset) : undefined, icon: 'back', onSelect: () => shift(-0.5) } : null,
+      userRecord ? { label: t('captionsLater'), icon: 'forward', onSelect: () => shift(0.5) } : null,
+      userRecord ? { label: t('removeImported'), icon: 'close', destructive: true, onSelect: () => userCaptions.remove(workno, path).then(() => kit.toast(t('importedRemoved'), { icon: 'captions' })) } : null,
+    ];
+  }
+  async function importFor(item) {
+    const [file] = await userCaptions.pick();
+    if (!file) return;
+    if (!file.cues.length) { kit.toast(t('captionsUnsupported'), { icon: 'warning' }); return; }
+    try {
+      await userCaptions.save(item.work.workno, pathOf(item), file);
+      kit.toast(t('captionsImported', file.cues.length), { icon: 'captions' });
+      // Imported captions are only useful when shown.
+      if (captionMode() === 'off') prefs.set('captionMode', 'lyrics');
+    } catch { kit.toast(t('updateFailed'), { icon: 'warning' }); }
+  }
+  userCaptions.onChange(async ({ workno, path }) => {
+    const item = currentItem();
+    if (!item || item.work.workno !== workno || pathOf(item) !== path) return;
+    userRecord = await userCaptions.get(workno, path).catch(() => null);
+    if (currentItem() !== item) return;
+    cues = userRecord ? userCaptions.shifted(userRecord) : officialCues;
+    layoutCaptions();
+  });
 
   /* ---------------------------------------------------------------- queue */
   function queueList(onPick) {
@@ -542,9 +583,10 @@ export function createPlayer(app, root) {
     setLoading(true);
     try {
       const meta = offline.progressMeta(item).catch(() => null);
-      const [source, position] = await Promise.all([
+      const [source, position, imported] = await Promise.all([
         offline.resolveTrack(item),
         resumeAt ? meta.then(value => progress.position(item.work.workno, value?.key)) : 0,
+        userCaptions.get(item.work.workno, pathOf(item)).catch(() => null),
       ]);
       if (id !== requestId) { source.revoke.forEach(url => URL.revokeObjectURL(url)); return false; }
       if (report && !media.paused) reportProgress();
@@ -560,7 +602,9 @@ export function createPlayer(app, root) {
       if (position > 0) media.currentTime = position;
       media.playbackRate = prefs.get('rates')?.[item.work.workno] ?? 1;
       setRate(media.playbackRate);
-      cues = source.captions ?? [];
+      officialCues = source.captions ?? [];
+      userRecord = imported;
+      cues = userRecord ? userCaptions.shifted(userRecord) : officialCues;
       full.toggleAttribute('data-video', source.video);
       for (const button of root.querySelectorAll('.tb-pip')) button.hidden = !source.video || !document.pictureInPictureEnabled;
       present(item);

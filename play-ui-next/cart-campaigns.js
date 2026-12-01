@@ -9,15 +9,29 @@ const DLookCartCampaigns = (() => {
   const languageTags = 'ARA BUL CHI CHI_HANS CHI_HANT CZE DAN DUT ENG EST FIN FRE GER GRE HUN ICE IND ITA JPN KO_KR LAV LIT NM OTL POL POR RUM RUS SLO SLV SPA SWE THA UKR VET VIE';
   const languageClasses = new Set(languageTags.split(' ').map(code => 'icon_' + code));
 
-  function placeBundleTag(row) {
+  // Bundle ("set discount") campaign page for a bulkbuy key, on the current floor.
+  function bundleUrl(key) {
+    if (!campaignKey.test(key || '') || key === '0') return null;
+    const floor = location.pathname.split('/')[1] || 'home';
+    // Same affiliate link form as the "shop offers" button (DLaf, aid DL00k).
+    const target = new URL(`/${floor}/campaign/bulkbuy/=/key/${encodeURIComponent(key)}/`, location.origin);
+    target.search = 'utm_medium=affiliate&utm_campaign=bnlink&utm_content=text';
+    const site = floor.replace(/-touch$/, '');
+    return `https://dlaf.jp/${encodeURIComponent(site)}/dlaf/=/aid/DL00k/url/${encodeURIComponent(target.href)}`;
+  }
+
+  function placeBundleTag(row, href) {
     const source = row.querySelector(bundleTarget);
     const previous = row.querySelector('[' + hiddenSource + ']');
     let badge = row.querySelector(bundleTag);
     if (!source && !badge && !previous) return;
     const text = source?.textContent.trim();
-    const options = Array.from(row.querySelectorAll(':is(.work_genre, .n_work_option:not(.__matome_label), .n_work_genre_tags) span'));
+    // Prefer the official sale line (OFF rate and end date), then fall back to the genre tags.
+    const sale = Array.from(row.querySelectorAll('._display_discount_rate'))
+      .findLast(tag => tag.getClientRects().length);
+    const options = Array.from(row.querySelectorAll(':is(.work_genre, .n_work_option:not(.__matome_label), .n_work_genre_tags) span:not(.dlook-cart-media-tag)'));
     const official = options.findLast(tag => tag.classList.contains('icon_DOT'));
-    const anchor = official || options.findLast(tag =>
+    const anchor = sale || official || options.findLast(tag =>
       [...tag.classList].some(name => languageClasses.has(name) || name.startsWith('icon_L_') || name === 'icon_language'));
     if (!text || !anchor || source.hidden || source.style.display === 'none') {
       previous?.removeAttribute(hiddenSource);
@@ -31,11 +45,24 @@ const DLookCartCampaigns = (() => {
       hide.setAttribute(hiddenSource, '');
     }
     // Keep the native tag in place so DLsite can replace it when recalculating the cart.
+    // With a known campaign key the tag links to the campaign page.
+    const tag = href ? 'A' : 'SPAN';
+    if (badge && badge.tagName !== tag) {
+      badge.remove();
+      badge = null;
+    }
     if (!badge) {
-      badge = document.createElement('span');
+      badge = document.createElement(tag);
       badge.className = 'dlook-cart-bundle-tag';
     }
-    if (badge.textContent !== text) badge.textContent = text;
+    if (href && badge.href !== href) {
+      badge.href = href;
+      badge.target = '_blank';
+      badge.rel = 'sponsored noopener';
+    }
+    // Show the campaign name without the trailing "eligible" word (对象 / 対象 / 대상).
+    const label = text.replace(/\s*(?:对象|對象|対象|대상)$/, '') || text;
+    if (badge.textContent !== label) badge.textContent = label;
     if (anchor.nextElementSibling !== badge) anchor.after(badge);
   }
 
@@ -130,7 +157,21 @@ const DLookCartCampaigns = (() => {
 
     function update(language, copy) {
       const rows = document.querySelectorAll(cartRows);
-      for (const row of rows) placeBundleTag(row);
+      const keyLookups = [];
+      for (const row of rows) {
+        const id = cartItemId(row);
+        const native = row.getAttribute('data-bulkbuy_key')?.trim();
+        let key = campaignKey.test(native || '') && native !== '0' ? native : null;
+        if (!key && id && row.querySelector(bundleTarget)) {
+          if (!productKeys.has(id)) {
+            productKeys.set(id, null);
+            keyLookups.push(id);
+          }
+          key = productKeys.get(id);
+        }
+        placeBundleTag(row, bundleUrl(key));
+      }
+      for (let start = 0; start < keyLookups.length; start += 50) void lookupKeys(keyLookups.slice(start, start + 50));
       const summaries = Array.from(document.querySelectorAll(summarySelector))
         .filter(summary => summary.getClientRects().length);
       const coupon = summaries.map(summary => summary.querySelector('.coupon_available'))
@@ -212,5 +253,5 @@ const DLookCartCampaigns = (() => {
     return { update };
   }
 
-  return { create, summarySelector };
+  return { create, summarySelector, bundleUrl };
 })();

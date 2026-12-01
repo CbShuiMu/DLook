@@ -2,9 +2,25 @@
 // work up on dlook.site, draws the share card (share-card.js) and copies the PNG to
 // the clipboard; where the page cannot write images to the clipboard it saves the PNG.
 const DLookShareImage = (() => {
-  const ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" ' +
-    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/>' +
-    '<circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>';
+  // Image icon built with DOM calls instead of an HTML string.
+  function shareIcon() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const make = (name, attributes) => {
+      const node = document.createElementNS(ns, name);
+      for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+      return node;
+    };
+    const svg = make('svg', {
+      viewBox: '0 0 24 24', width: '16', height: '16', fill: 'none', stroke: 'currentColor', 'stroke-width': '2',
+      'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
+    });
+    svg.append(
+      make('rect', { x: '3', y: '3', width: '18', height: '18', rx: '2' }),
+      make('circle', { cx: '9', cy: '9', r: '2' }),
+      make('path', { d: 'M21 15l-5-5L5 21' }),
+    );
+    return svg;
+  }
   const visible = node => node.getClientRects().length > 0;
   const own = '.dlook-share-slot, .dlook-share-thumb, .dlook-share-cart, .dlook-share-role, .dlook-share-toast';
 
@@ -159,7 +175,7 @@ const DLookShareImage = (() => {
       if (tag === 'button') node.type = 'button';
       node.dataset.dlookShare = id;
       // Same look as the other DLook buttons: the logo before the label, or an icon alone.
-      if (icon) node.innerHTML = ICON;
+      if (icon) node.append(shareIcon());
       else node.append(DLookPlatform.createLogo());
       const label = document.createElement('span');
       label.className = 'dlook-share-label';

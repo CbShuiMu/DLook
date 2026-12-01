@@ -13,6 +13,7 @@ import { PLAY } from '../../core/http.js';
 import * as source from '../../data/source.js';
 import * as offline from '../../data/offline.js';
 import * as covers from '../../data/covers.js';
+import * as userCaptions from '../../data/user-captions.js';
 import { workTitle, circleOf, authorNames, voiceNames, categoryOf, kindIcon, listsContaining } from '../state.js';
 
 const kindIcons = { folder: 'folder', audio: 'headphones', video: 'film', image: 'photo', pdf: 'doc', text: 'doc', vtt: 'captions', html: 'globe', epub: 'book', other: 'doc' };
@@ -239,6 +240,8 @@ export async function create(app, route) {
       } },
       // Hidden only once the work data says it cannot be downloaded (DLsite Play's own rule).
       info?.downloadable === false ? null : { label: info?.pc_file_size ? `${t('zipDownload')} · ${formatBytes(info.pc_file_size)}` : t('zipDownload'), icon: 'download', immediate: true, onSelect: downloadZip },
+      tree && flatten(tree).some(file => file.kind === 'audio' || file.kind === 'video')
+        ? { label: t('importCaptionsBatch'), icon: 'captions', immediate: true, onSelect: importCaptions } : null,
       { label: t('openOfficial'), icon: 'external', onSelect: () => openOfficial(`/work/${workno}`) },
     ].filter(Boolean), { title: titleNode.textContent });
   }
@@ -320,7 +323,7 @@ export async function create(app, route) {
             h('small', { text: file.kind === 'folder' ? t('items', countFiles(file)) : [file.name.split('.').pop()?.toUpperCase(), Number.isFinite(duration) ? formatTime(duration) : null].filter(Boolean).join(' · ') })),
           saved.has(file.path) ? h('span', { class: 'file-saved', title: t('saved') }, icon('downloaded')) : null,
           file.kind === 'folder' ? icon('forward', 'chevron') : null),
-        isMedia && file.kind === 'audio' ? kit.iconButton('plus', t('addToPlaylist'), (e, b) => addToPlaylist(b, file), { size: 'sm', className: 'file-add', tone: 'soft' }) : null);
+        isMedia ? kit.iconButton('plus', file.kind === 'audio' ? `${t('addToPlaylist')} · ${t('importCaptions')}` : t('importCaptions'), (e, b) => fileMenu(b, file), { size: 'sm', className: 'file-add', tone: 'soft' }) : null);
       return row;
     });
     clear(fileList, ...rows);
@@ -331,6 +334,21 @@ export async function create(app, route) {
   let offlineTracks = [];
   offline.get(workno).then(work => { offlineTracks = work?.tracks ?? []; paintFiles(); });
 
+  /** Imports caption files for this work's tracks, matched by file name. */
+  async function importCaptions() {
+    const files = await userCaptions.pick({ multiple: true });
+    if (!files.length || !tree) return;
+    const tracks = flatten(tree).filter(file => file.kind === 'audio' || file.kind === 'video');
+    const { pairs, unmatched } = userCaptions.match(files, tracks);
+    // A single file that matches no name goes to the only track, when there is exactly one.
+    if (!pairs.length && files.length === 1 && tracks.length === 1 && files[0].cues.length) pairs.push({ file: files[0], track: tracks[0] });
+    try {
+      await Promise.all(pairs.map(({ file, track }) => userCaptions.save(workno, track.path, file)));
+    } catch { kit.toast(t('updateFailed'), { icon: 'warning' }); return; }
+    const count = new Set(pairs.map(pair => pair.track.path)).size;
+    if (count) kit.toast(unmatched.length ? `${t('captionsMatched', count)} · ${t('captionsUnmatched', unmatched.length)}` : t('captionsMatched', count), { icon: 'captions' });
+    else kit.toast(files.every(file => !file.cues.length) ? t('captionsUnsupported') : t('captionsUnmatched', unmatched.length), { icon: 'warning' });
+  }
   function openFile(file) {
     if (file.kind === 'folder') { app.go(`/work/${workno}/tree/${file.path.split('/').map(encodeURIComponent).join('/')}`); return; }
     if (file.kind === 'audio' || file.kind === 'video') {
@@ -348,15 +366,36 @@ export async function create(app, route) {
     const first = media[0];
     app.player.playEntries([{ workno }], { select: { path: first.path }, resume: false, returnHref: route.url.pathname, expand: app.mode() === 'mobile' });
   }
-  async function addToPlaylist(anchor, file) {
-    const lists = state.get('playlist') ?? await state.loadCollections('playlist').catch(() => []);
-    const src = file.path;
+  /** The "+" on a track row: add it to a playlist (audio only) and manage its captions. */
+  async function fileMenu(anchor, file) {
+    const audio = file.kind === 'audio';
+    const [lists, record] = await Promise.all([
+      audio ? state.get('playlist') ?? state.loadCollections('playlist').catch(() => []) : [],
+      userCaptions.get(workno, file.path).catch(() => null),
+    ]);
     kit.menu(anchor, [
+      ...(audio ? [{ section: t('addToPlaylist') }, ...playlistItems(file, lists ?? []), 'separator'] : []),
+      { section: t('captions') },
+      { label: record ? t('replaceCaptions') : t('importCaptions'), hint: record?.name, icon: 'captions', immediate: true, onSelect: () => importTrackCaptions(file) },
+      record ? { label: t('removeImported'), icon: 'close', destructive: true, onSelect: () => userCaptions.remove(workno, file.path).then(() => kit.toast(t('importedRemoved'), { icon: 'captions' })) } : null,
+    ], { title: file.name });
+  }
+  async function importTrackCaptions(file) {
+    const [picked] = await userCaptions.pick();
+    if (!picked) return;
+    if (!picked.cues.length) { kit.toast(t('captionsUnsupported'), { icon: 'warning' }); return; }
+    try {
+      await userCaptions.save(workno, file.path, picked);
+      kit.toast(t('captionsImported', picked.cues.length), { icon: 'captions' });
+    } catch { kit.toast(t('updateFailed'), { icon: 'warning' }); }
+  }
+  function playlistItems(file, lists) {
+    const src = file.path;
+    return [
       ...lists.map(list => ({ label: list.title, icon: 'queue', onSelect: async () => {
         try { await api.addToPlaylist(list.id, { workno, src }); await state.refreshCollections('playlist'); kit.toast(t('added', list.title), { icon: 'queue' }); }
         catch { kit.toast(t('updateFailed'), { icon: 'warning' }); }
       } })),
-      lists.length ? 'separator' : null,
       { label: t('newPlaylist'), icon: 'plus', onSelect: async () => {
         const name = await kit.promptDialog({ title: t('newPlaylist'), label: t('listName'), confirm: t('create') });
         if (!name) return;
@@ -367,7 +406,7 @@ export async function create(app, route) {
           kit.toast(t('added', name), { icon: 'queue' });
         } catch { kit.toast(t('createFailed'), { icon: 'warning' }); }
       } },
-    ], { title: t('addToPlaylist') });
+    ];
   }
 
   /* ---------------- details */

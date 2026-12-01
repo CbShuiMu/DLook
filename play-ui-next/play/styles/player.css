@@ -252,7 +252,9 @@
 .captions-pane[data-mode="single"] .captions-out[data-gap] .cue { visibility: hidden; opacity: 0; }
 .captions-pane[data-mode="single"] .captions-out:not([data-gap]) .cue[aria-current="true"] { transform: none; opacity: 1; }
 .captions-empty { display: none; position: absolute; inset: 0; place-items: center; color: var(--label-3); font-weight: 600; }
-.captions-pane[data-empty] .captions-empty { display: grid; }
+.captions-pane[data-empty] .captions-empty { display: grid; align-content: center; justify-items: center; gap: 12px; }
+.captions-empty p { margin: 0; }
+.captions-import { pointer-events: auto; }
 .captions-pane[data-empty] .captions-out { display: none; }
 
 /* Queue */

@@ -11,6 +11,8 @@
 
   const prices = new Map();
   const currentQuotes = new Map();
+  // Bundle ("set discount") campaign key per work: null while unknown or not eligible.
+  const bundleKeys = new Map();
   const mounted = new Map();
   let language, copy;
   const validAmount = value => Number.isFinite(value) && value >= 0;
@@ -87,6 +89,65 @@
       return await response.json();
     } finally {
       clearTimeout(timer);
+    }
+  }
+
+  // DLsite returns a bulkbuy key for campaigns that have not started yet, and those campaign
+  // pages redirect to "campaign closed". All works of one campaign share its dates, so one
+  // product.json per key confirms whether the campaign is running now.
+  const bundleCampaigns = new Map();
+
+  function jstTime(value) {
+    const match = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/.exec(value || '');
+    return match ? Date.parse(`${match[1]}-${match[2]}-${match[3]}T${match[4]}:${match[5]}:${match[6]}+09:00`) : NaN;
+  }
+
+  function bundleCampaign(key, id) {
+    if (!bundleCampaigns.has(key)) {
+      bundleCampaigns.set(key, (async () => {
+        const floor = location.pathname.split('/')[1];
+        const url = new URL(`/${floor}/api/=/product.json`, location.origin);
+        url.searchParams.set('workno', id);
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 8000);
+        try {
+          const response = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: controller.signal });
+          if (!response.ok) throw new Error('DLsite product lookup failed');
+          const work = (await response.json())?.find?.(item => item?.workno === id);
+          if (!work || work.bulkbuy_key !== key) throw new Error('Campaign not found');
+          return { active: work.is_bulkbuy === true, start: jstTime(work.bulkbuy_start), end: jstTime(work.bulkbuy_end) };
+        } catch {
+          bundleCampaigns.delete(key);
+          return null;
+        } finally {
+          clearTimeout(timer);
+        }
+      })());
+    }
+    return bundleCampaigns.get(key);
+  }
+
+  function runningCampaign(campaign) {
+    const now = Date.now();
+    return Boolean(campaign?.active) && !(campaign.start > now) && !(campaign.end <= now);
+  }
+
+  async function lookupBundles(ids) {
+    try {
+      const products = await lookupProductInfo(ids);
+      const checks = [];
+      for (const id of ids) {
+        const key = products?.[id]?.bulkbuy_key;
+        if (typeof key !== 'string' || !key) continue;
+        checks.push(bundleCampaign(key, id).then(campaign => {
+          if (runningCampaign(campaign)) bundleKeys.set(id, key);
+        }));
+      }
+      await Promise.all(checks);
+    } catch {
+      // Without the key the cards are shown without the bundle tag.
+    } finally {
+      schedule();
     }
   }
 
@@ -218,6 +279,53 @@
     badge.append(details, history);
   }
 
+  // Subtitle and script tags: under the card on product and wishlist pages,
+  // next to the genre tags in the cart.
+  function mediaTag(className, label) {
+    const tag = part('span', className, label.text);
+    if (!label.found) tag.classList.add('dlook-media-missing');
+    return tag;
+  }
+
+  function placeMediaTags(view, row, labels, touch, bundleHref) {
+    if (cartPage) {
+      const genre = row.querySelector('dd.work_genre, .n_work_genre_tags, .n_work_option:not(.__matome_label)');
+      const existing = Array.from(row.querySelectorAll('.dlook-cart-media-tag'));
+      if (existing.length === labels.length && existing.every((tag, index) =>
+        tag.parentElement === genre && tag.textContent === labels[index].text &&
+        tag.classList.contains('dlook-media-missing') === !labels[index].found)) return;
+      for (const tag of existing) tag.remove();
+      if (genre) genre.append(...labels.map(label => mediaTag('dlook-cart-media-tag', label)));
+      return;
+    }
+    if (!labels.length && !bundleHref) {
+      view.tags?.remove();
+      return;
+    }
+    if (!view.tags) {
+      view.tags = document.createElement(view.badge.tagName);
+      view.tags.className = 'dlook-media-tags';
+      if (wishlistPage) view.tags.classList.add('dlook-wishlist-media-tags');
+      if (touch) view.tags.dataset.layout = view.badge.dataset.layout;
+    }
+    const key = [bundleHref && copy.bundleTag, bundleHref, ...labels.map(label => label.text)].join('|');
+    if (view.tags.dataset.key !== key) {
+      const nodes = labels.map(label => mediaTag('dlook-media-tag', label));
+      if (bundleHref) {
+        // The bundle tag gets its own line above the subtitle and script tags.
+        const bundle = part('a', 'dlook-bundle-tag', copy.bundleTag);
+        bundle.href = bundleHref;
+        bundle.target = '_blank';
+        bundle.rel = 'sponsored noopener';
+        nodes.unshift(bundle, ...(labels.length ? [part('span', 'dlook-tag-break', '')] : []));
+      }
+      view.tags.replaceChildren(...nodes);
+      view.tags.dataset.key = key;
+    }
+    if (view.tags.lang !== language) view.tags.lang = language;
+    if (view.badge.nextElementSibling !== view.tags) view.badge.after(view.tags);
+  }
+
   async function lookup(ids) {
     try {
       const reply = await DLookPlatform.lookupPrices(ids);
@@ -245,6 +353,7 @@
       const target = current.get(node);
       if (!target || target.id !== view.id || target.anchor !== view.anchor || !view.badge.isConnected) {
         view.badge.remove();
+        view.tags?.remove();
         mounted.delete(node);
       }
     }
@@ -255,6 +364,7 @@
     let money;
     const needed = [];
     const missingQuotes = [];
+    const missingBundles = [];
     for (const [node, target] of current) {
       const { id, anchor, position, touch } = target;
       // Translated mobile pages can show a converted price while their JSON-LD
@@ -288,7 +398,8 @@
       if (confirmedNewLow) nextEnd = Math.min(nextEnd, entry.newLowUntil);
       // Keep the card with its price when the site adds or rearranges price details.
       if (position === 'afterend' && anchor.nextElementSibling !== view.badge) anchor.after(view.badge);
-      if (position === 'beforebegin' && anchor.previousElementSibling !== view.badge) anchor.before(view.badge);
+      const tail = view.tags && view.badge.nextElementSibling === view.tags ? view.tags : view.badge;
+      if (position === 'beforebegin' && anchor.previousElementSibling !== tail) anchor.before(view.badge);
       if (cartPage && position === 'beforeend' && anchor.lastElementChild !== view.badge) anchor.append(view.badge);
       if (view.entry !== entry || view.language !== language || view.currentPrice !== currentPrice ||
           view.currentOff !== currentOff || view.confirmedNewLow !== confirmedNewLow ||
@@ -303,6 +414,20 @@
         view.currency = currency.code;
         view.rate = currency.rate;
       }
+      // Product pages can show a machine translation that drops the file formats,
+      // so the visible text is combined with the original description.
+      // Only voice/ASMR works get tags. Cart and wishlist rows show the work type,
+      // so other works are skipped without reading their pages.
+      const category = (cartPage || wishlistPage) && node.querySelector('.work_category[class*="type_"]');
+      const visible = cartPage || wishlistPage ? null : DLookMediaTags.detect(document);
+      const media = category && !category.classList.contains('type_SOU') || visible?.audio === false ? null
+        : visible ? DLookMediaTags.merge(visible, DLookMediaTags.get(id, schedule)) : DLookMediaTags.get(id, schedule);
+      if (!cartPage && !bundleKeys.has(id)) {
+        bundleKeys.set(id, null);
+        missingBundles.push(id);
+      }
+      const bundleHref = cartPage ? null : DLookCartCampaigns.bundleUrl(bundleKeys.get(id));
+      placeMediaTags(view, node, DLookMediaTags.labels(media, copy), touch, bundleHref);
     }
     if (scheduledEnd !== nextEnd) {
       clearTimeout(expiryTimer);
@@ -319,6 +444,7 @@
     purchaseOffers?.update(language, copy);
     for (let start = 0; start < needed.length; start += 50) void lookup(needed.slice(start, start + 50));
     for (let start = 0; start < missingQuotes.length; start += 50) void lookupCurrentQuotes(missingQuotes.slice(start, start + 50));
+    for (let start = 0; start < missingBundles.length; start += 50) void lookupBundles(missingBundles.slice(start, start + 50));
     // Last, so the price lookups above are already on their way whatever happens here.
     try { shareImage.update(language, copy); } catch (error) { console.warn('DLook share image:', error); }
   }
@@ -335,12 +461,12 @@
   }
   function affectsPrice(record) {
     const element = record.target.nodeType === Node.ELEMENT_NODE ? record.target : record.target.parentElement;
-    if (element?.closest('.dlook-price-low, .dlook-wishlist-filter, .dlook-wishlist-filter-status, .dlook-cart-campaigns, .dlook-offer-link, ' + DLookShareImage.selector)) return false;
+    if (element?.closest('.dlook-price-low, .dlook-media-tags, .dlook-cart-media-tag, .dlook-cart-bundle-tag, .dlook-wishlist-filter, .dlook-wishlist-filter-status, .dlook-cart-campaigns, .dlook-offer-link, ' + DLookShareImage.selector)) return false;
     const inside = element?.closest(priceScope);
     if (record.type === 'characterData') return Boolean(inside);
     // A change on an ancestor can hide a price or turn a cart into a different list.
     if (record.type === 'attributes') return inside || element.querySelector(priceScope + ', .dlook-price-low');
-    const injected = '.dlook-price-low, .dlook-cart-campaigns, .dlook-offer-link, ' + DLookShareImage.selector;
+    const injected = '.dlook-price-low, .dlook-media-tags, .dlook-cart-media-tag, .dlook-cart-campaigns, .dlook-offer-link, ' + DLookShareImage.selector;
     if (Array.from(record.removedNodes).some(node => node.matches?.(injected))) return true;
     if (inside) return record.removedNodes.length ||
       Array.from(record.addedNodes).some(node => !node.matches?.(injected));
@@ -365,6 +491,8 @@
   if (!wishlistPage) window.addEventListener('resize', scheduleTargets);
   if (!cartPage && !wishlistPage) {
     window.addEventListener('popstate', scheduleTargets);
+    // DLsite can render description notes after the price box; check them again once loaded.
+    window.addEventListener('load', () => setTimeout(schedule, 1500), { once: true });
     const id = detailProductId();
     prices.set(id, { status: 'loading' });
     void lookup([id]);
