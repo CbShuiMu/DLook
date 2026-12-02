@@ -256,6 +256,72 @@ export async function text(workno, path) {
   return new TextDecoder().decode(bytes);
 }
 
+/* ------------------------------------------------------------------ single-file download */
+
+const pad = (value, size = 2) => String(value).padStart(size, '0');
+function clockText(seconds, separator) {
+  const ms = Math.round(seconds * 1000);
+  return `${pad(Math.floor(ms / 3600000))}:${pad(Math.floor(ms / 60000) % 60)}:${pad(Math.floor(ms / 1000) % 60)}${separator}${pad(ms % 1000, 3)}`;
+}
+/** Cues back to SRT or WebVTT text (Play only serves captions as JSON cues). */
+export function serializeCaptions(cues, format = 'srt') {
+  const body = cues.map((cue, index) => {
+    const time = `${clockText(cue.start, format === 'vtt' ? '.' : ',')} --> ${clockText(cue.end, format === 'vtt' ? '.' : ',')}`;
+    return format === 'vtt' ? `${time}\n${cue.lines.join('\n')}` : `${index + 1}\n${time}\n${cue.lines.join('\n')}`;
+  }).join('\n\n');
+  return format === 'vtt' ? `WEBVTT\n\n${body}\n` : `${body}\n`;
+}
+
+/** Whether a file-tree node can be saved on its own (captions, text, unprotected images). */
+export function downloadable(node) {
+  if (node?.kind === 'vtt') return Boolean(node.playfile?.vtt?.optimized?.name);
+  if (node?.kind === 'text') return Boolean(node.playfile?.text?.optimized?.name);
+  if (node?.kind === 'image') return Boolean(node.playfile?.image?.optimized) && !node.playfile.image.optimized.crypt;
+  return false;
+}
+
+/**
+ * One file of the work for saving: { blob, name }. Captions are rebuilt as SRT/VTT from Play's
+ * JSON, text keeps its original bytes (and encoding), images are Play's optimized copy.
+ */
+export async function fileBlob(workno, node, signal = AbortSignal.timeout(30000)) {
+  if (!downloadable(node)) throw failure('media');
+  const data = await manifest(workno);
+  const grant = await access(workno, signal);
+  let asset = node.kind === 'image' ? node.hashname : node.playfile[node.kind].optimized.name;
+  if (node.kind === 'image' && !/\.(?:png|jpg|gif)$/.test(asset)) asset = asset.replace(/\.[a-z]+$/, '.jpg');
+  if (!validAsset(asset)) throw failure('media');
+  const query = withParams(`v=${encodeURIComponent(String(data.revision ?? defaultRevision))}`, grant);
+  const response = await request(`${workDirectory(workno)}/optimized/${encodeURIComponent(asset)}?${query}`, 'media',
+    signal, grant.mode === 'signed' ? 'omit' : 'include');
+  if (node.kind === 'vtt') {
+    const format = /\.vtt$/i.test(node.name) ? 'vtt' : 'srt';
+    const cues = parseCaptions((await json(response, 'media'))?.webvtt);
+    if (!cues.length) throw failure('media');
+    const name = /\.(?:srt|vtt)$/i.test(node.name) ? node.name : `${node.name}.srt`;
+    return { blob: new Blob([serializeCaptions(cues, format)], { type: format === 'vtt' ? 'text/vtt' : 'application/x-subrip' }), name };
+  }
+  if (node.kind === 'text') return { blob: new Blob([await response.arrayBuffer()], { type: 'text/plain' }), name: node.name };
+  const blob = await response.blob();
+  const extension = asset.split('.').pop();
+  const name = node.name.toLowerCase().endsWith(`.${extension}`) || (extension === 'jpg' && /\.jpe?g$/i.test(node.name))
+    ? node.name : node.name.replace(/\.[^.]+$/, '') + `.${extension}`;
+  return { blob, name };
+}
+
+/** Saves a Blob through the browser's download (works in the extension and the userscript). */
+export function saveBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.style.display = 'none';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
 export async function pages(workno, path) {
   const data = await manifest(workno);
   const grant = await access(workno);

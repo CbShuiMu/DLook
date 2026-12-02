@@ -9,12 +9,28 @@ import { createDirectStore, DB_NAME } from './offline-db.js';
 
 const METHODS = ['start', 'save', 'saveSegment', 'saveVideo', 'saveCover', 'remove', 'video', 'list', 'work', 'cover', 'captions', 'track', 'trackKeys', 'rawTrack', 'putRaw'];
 const migrationListeners = new Set();
-let backend, bridgeUrl, bridgeContainer, migration;
+let backend, bridgeUrl, bridgeContainer, migration, inExtension = /^(?:chrome|moz|safari-web)-extension:$/.test(location.protocol);
 
 /** Called by app.start on play.dlsite.com when running as a browser extension. */
 export function useBridge(url, container) { bridgeUrl = url; bridgeContainer = container; }
 
 /** Notified (once) when copies from an earlier version have been moved into the extension. */
+/**
+ * Asks the browser not to evict offline copies under storage pressure. Extension storage is
+ * already exempt ("unlimitedStorage"); page storage (Safari userscript) needs the request.
+ * Resolves to true when the copies are protected.
+ */
+export async function persist({ request = true } = {}) {
+  await resolveBackend().catch(() => null);
+  if (inExtension) return true;
+  const storage = navigator.storage;
+  if (!storage?.persisted) return false;
+  try {
+    if (await storage.persisted()) return true;
+    return request && storage.persist ? await storage.persist() : false;
+  } catch { return false; }
+}
+
 export function onMigrated(listener) { migrationListeners.add(listener); return () => migrationListeners.delete(listener); }
 
 /**
@@ -102,6 +118,7 @@ function resolveBackend() {
       if (!bridgeUrl) return createDirectStore();
       try {
         const remote = await connectBridge(bridgeUrl, bridgeContainer);
+        inExtension = true;
         migration = migrate(remote);
         return remote;
       } catch (error) {

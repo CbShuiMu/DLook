@@ -7,7 +7,7 @@ import * as kit from '../kit.js';
 import { page } from '../page.js';
 import { mosaic } from '../cards.js';
 import * as offline from '../../data/offline.js';
-import { onMigrated } from '../../data/offline-store.js';
+import { onMigrated, persist } from '../../data/offline-store.js';
 
 export async function create(app) {
   const scaffold = page(app, { title: t('offline'), className: 'offline' });
@@ -44,9 +44,10 @@ export async function create(app) {
     const bytes = works.reduce((sum, work) => sum + work.tracks.reduce((s, track) => s + (track.size || 0), 0), 0);
     const estimate = await navigator.storage?.estimate?.().catch(() => null);
     const quota = estimate?.quota;
+    const persisted = works.length ? await persist() : false;
     clear(summary,
       h('div', { class: 'storage-icon' }, icon('storage')),
-      h('div', { class: 'storage-text' }, h('strong', { text: `${t('used')} ${formatBytes(bytes)}` }), h('small', { text: `${t('count', works.length)}${quota ? ` · ${formatBytes(quota)}` : ''}` })),
+      h('div', { class: 'storage-text' }, h('strong', { text: `${t('used')} ${formatBytes(bytes)}` }), h('small', { text: `${t('count', works.length)}${quota ? ` · ${formatBytes(quota)}` : ''} · ${t(persisted ? 'storagePersistent' : 'storageEvictable')}` })),
       h('div', { class: 'storage-bar', style: { '--p': `${quota ? Math.max(1, Math.min(100, (bytes / quota) * 100)) : 0}%` } }));
     summary.hidden = !works.length;
     for (const url of objectUrls) URL.revokeObjectURL(url);

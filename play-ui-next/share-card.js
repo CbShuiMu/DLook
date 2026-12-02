@@ -84,34 +84,6 @@
     return w;
   }
 
-  // R18 covers are shared blurred: only colour blocks remain.
-  const isAdult = item => String(item.ageCategory) === '3';
-  const COVER_BLUR = 22;          // px on the 760px-wide cover
-  const COVER_DIM = 0.18;         // darken so the blur reads as intentional
-  function drawBlurred(ctx, image, x, y, w, h) {
-    // Draw past the clip so the blur never pulls in transparent edges.
-    const m = COVER_BLUR * 3;
-    ctx.filter = 'blur(1px)';
-    const filters = ctx.filter === 'blur(1px)';
-    ctx.filter = 'none';
-    if (filters) {
-      ctx.filter = `blur(${COVER_BLUR}px)`;
-      ctx.drawImage(image, x - m, y - m, w + m * 2, h + m * 2);
-      ctx.filter = 'none';
-    } else {
-      // Canvas filters are missing (older Safari): downscale, then smooth upscale.
-      const small = document.createElement('canvas');
-      small.width = Math.max(1, Math.round(w / 24)); small.height = Math.max(1, Math.round(h / 24));
-      const sc = small.getContext('2d');
-      sc.imageSmoothingEnabled = true; sc.imageSmoothingQuality = 'high';
-      sc.drawImage(image, 0, 0, small.width, small.height);
-      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(small, x - m, y - m, w + m * 2, h + m * 2);
-    }
-    ctx.fillStyle = `rgba(0,0,0,${COVER_DIM})`;
-    ctx.fillRect(x - m, y - m, w + m * 2, h + m * 2);
-  }
-
   function renderShareCard(ctx, item, { cover, logo, qrText, language = 'zh-CN' }) {
     const t = I18N[language] || I18N['zh-CN'];
     FONT = `${FONT_BY[language] || FONT_BY.en},"PingFang SC","Microsoft YaHei","Hiragino Sans","Noto Sans CJK SC",system-ui,sans-serif`;
@@ -135,9 +107,7 @@
     ctx.fillStyle = C.bg; ctx.fillRect(cx, cy, cw, ch);
     if (cover) {
       const s = Math.max(cw / cover.width, ch / cover.height);
-      const dw = cover.width * s, dh = cover.height * s, dx = cx + (cw - dw) / 2, dy = cy + (ch - dh) / 2;
-      if (isAdult(item)) drawBlurred(ctx, cover, dx, dy, dw, dh);
-      else ctx.drawImage(cover, dx, dy, dw, dh);
+      ctx.drawImage(cover, cx + (cw - cover.width * s) / 2, cy + (ch - cover.height * s) / 2, cover.width * s, cover.height * s);
     }
     ctx.restore();
 

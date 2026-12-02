@@ -1,6 +1,6 @@
 // Offline copies (audio and HLS video) and queue resolution for the player.
 // Logic ported from chrome-extension/play-offline.js; the UI now lives in ui/views/offline.js.
-import store from './offline-store.js';
+import store, { persist } from './offline-store.js';
 import * as source from './source.js';
 
 export const offlineHref = '/settings#dlook-offline';
@@ -69,6 +69,8 @@ export async function save(workno, work) {
   if (jobs.has(workno)) return;
   const current = await state(workno);
   if (current && current.saved === current.total) return;
+  // The first save is the moment to ask for persistent storage (no prompt in most browsers).
+  persist().catch(() => {});
   const entry = { saved: current?.saved ?? 0, total: current?.total ?? 0, message: '', status: undefined, fraction: 0, controller: new AbortController() };
   const { signal } = entry.controller;
   jobs.set(workno, entry);

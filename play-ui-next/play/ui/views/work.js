@@ -323,7 +323,7 @@ export async function create(app, route) {
             h('small', { text: file.kind === 'folder' ? t('items', countFiles(file)) : [file.name.split('.').pop()?.toUpperCase(), Number.isFinite(duration) ? formatTime(duration) : null].filter(Boolean).join(' · ') })),
           saved.has(file.path) ? h('span', { class: 'file-saved', title: t('saved') }, icon('downloaded')) : null,
           file.kind === 'folder' ? icon('forward', 'chevron') : null),
-        isMedia ? kit.iconButton('plus', file.kind === 'audio' ? `${t('addToPlaylist')} · ${t('importCaptions')}` : t('importCaptions'), (e, b) => fileMenu(b, file), { size: 'sm', className: 'file-add', tone: 'soft' }) : null);
+        hasFileMenu(file) ? kit.iconButton('more', t('more'), (e, b) => fileMenu(b, file), { size: 'sm', className: 'file-add', tone: 'soft' }) : null);
       return row;
     });
     clear(fileList, ...rows);
@@ -366,8 +366,22 @@ export async function create(app, route) {
     const first = media[0];
     app.player.playEntries([{ workno }], { select: { path: first.path }, resume: false, returnHref: route.url.pathname, expand: app.mode() === 'mobile' });
   }
-  /** The "+" on a track row: add it to a playlist (audio only) and manage its captions. */
+  /* Row "…" menus: tracks (playlist, captions), single files and folders (download). */
+  const isTrack = file => file.kind === 'audio' || file.kind === 'video';
+  // Folders offer their captions and text files (images are many and are better taken as ZIP).
+  const folderDownloads = folder => flatten(folder.children ?? []).filter(node => (node.kind === 'vtt' || node.kind === 'text') && source.downloadable(node));
+  const hasFileMenu = file => isTrack(file) || source.downloadable(file) || (file.kind === 'folder' && folderDownloads(file).length > 0);
+
   async function fileMenu(anchor, file) {
+    if (file.kind === 'folder') {
+      const files = folderDownloads(file);
+      kit.menu(anchor, [{ label: t('downloadTexts', files.length), icon: 'download', onSelect: () => downloadFiles(files) }], { title: file.name });
+      return;
+    }
+    if (!isTrack(file)) {
+      kit.menu(anchor, [{ label: t('downloadFile'), hint: file.kind === 'vtt' ? t('downloadCaptionHint') : undefined, icon: 'download', onSelect: () => downloadFiles([file]) }], { title: file.name });
+      return;
+    }
     const audio = file.kind === 'audio';
     const [lists, record] = await Promise.all([
       audio ? state.get('playlist') ?? state.loadCollections('playlist').catch(() => []) : [],
@@ -379,6 +393,21 @@ export async function create(app, route) {
       { label: record ? t('replaceCaptions') : t('importCaptions'), hint: record?.name, icon: 'captions', immediate: true, onSelect: () => importTrackCaptions(file) },
       record ? { label: t('removeImported'), icon: 'close', destructive: true, onSelect: () => userCaptions.remove(workno, file.path).then(() => kit.toast(t('importedRemoved'), { icon: 'captions' })) } : null,
     ], { title: file.name });
+  }
+  async function downloadFiles(files) {
+    let done = 0;
+    if (files.length > 1) kit.toast(t('downloadingFiles', files.length), { icon: 'download' });
+    for (const file of files) {
+      try {
+        const { blob, name } = await source.fileBlob(workno, file);
+        source.saveBlob(blob, name);
+        done++;
+        // Browsers drop downloads that start in the same instant; space them out a little.
+        if (files.length > 1) await new Promise(resolve => setTimeout(resolve, 350));
+      } catch {}
+    }
+    if (done === files.length) kit.toast(files.length > 1 ? t('downloadedFiles', done) : t('downloadStarted'), { icon: 'download' });
+    else kit.toast(done ? `${t('downloadedFiles', done)} · ${t('downloadFailedCount', files.length - done)}` : t('downloadFailed'), { icon: 'warning' });
   }
   async function importTrackCaptions(file) {
     const [picked] = await userCaptions.pick();
