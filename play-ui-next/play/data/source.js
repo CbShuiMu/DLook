@@ -39,12 +39,32 @@ export function localName(value, locale) {
   return typeof name === 'string' ? name.trim() : '';
 }
 
+/**
+ * Whether a work can be saved through DLook: { work } or { reason, status }. Reasons are i18n
+ * keys: offlineNow, loginRequired, workInfoFailed, notMediaWork, notEncodable, noEntitlement.
+ */
+export async function eligibility(workno, locale) {
+  if (!WORKNO.test(workno)) return { reason: 'notMediaWork' };
+  if (!navigator.onLine) return { reason: 'offlineNow' };
+  let work;
+  try { work = await workInfo(workno); } catch (error) {
+    if (error?.name === 'AbortError') throw error;
+    if ([401, 403].includes(error?.status)) return { reason: 'loginRequired', status: error.status };
+    return { reason: error?.status ? 'workInfoFailed' : 'networkFailed', status: error?.status };
+  }
+  if (!work) return { reason: 'workInfoFailed' };
+  if (!audioTypes.has(work.work_type)) return { reason: 'notMediaWork' };
+  if (!work.encodable) return { reason: 'notEncodable' };
+  if (work.sales_date == null && (!work.entitlement_type || work.entitlement_type === 'none')) return { reason: 'noEntitlement' };
+  return { work: describe(work, workno, locale) };
+}
+
 /** Basic info when the work can be played or saved through DLook (audio/video works). */
 export async function identify(workno, locale) {
-  if (!WORKNO.test(workno)) return null;
-  const work = await workInfo(workno);
-  if (!audioTypes.has(work?.work_type) || !work.encodable ||
-      (work.sales_date == null && (!work.entitlement_type || work.entitlement_type === 'none'))) return null;
+  return (await eligibility(workno, locale)).work ?? null;
+}
+
+function describe(work, workno, locale) {
   // Audio works credit their voice actors as `voice_by` tags; `authors` holds other creators.
   const voices = Array.isArray(work.tags) ? work.tags.filter(tag => tag?.classification === 'voice_by').map(tag => tag.name?.trim()).filter(Boolean) : [];
   const authors = voices.length ? voices : Array.isArray(work.authors) ? work.authors.map(author => localName(author?.name, locale)).filter(Boolean) : [];

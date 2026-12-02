@@ -4,7 +4,7 @@
 // tab bar that expands into a full-screen sheet (drag down to close, swipe the cover to skip).
 import { h, clear, formatTime, scrollWithin } from '../core/dom.js';
 import { icon } from '../core/icons.js';
-import { t, localized } from '../core/i18n.js';
+import { t, localized, lang } from '../core/i18n.js';
 import * as prefs from '../core/prefs.js';
 import * as kit from './kit.js';
 import * as offline from '../data/offline.js';
@@ -802,7 +802,7 @@ export function createPlayer(app, root) {
     expand: () => setExpanded(true),
     /** Plays entries ({ workno } | { workno, path }) through DLook; returns false when nothing is playable. */
     async playEntries(entries, { index = 0, shuffle: shuffled = false, returnHref, requireCache = false, select, resume = true, expand = false } = {}) {
-      const language = document.documentElement.lang || 'en';
+      const language = lang();
       const { queue, cachedCount } = await offline.buildQueue(entries, language.toLowerCase());
       if (!queue.length || (requireCache && !cachedCount)) return false;
       if (select) {

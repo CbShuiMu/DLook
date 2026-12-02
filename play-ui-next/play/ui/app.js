@@ -3,7 +3,7 @@
 // Mobile: large-title pages + bottom tab bar (icon + text) + floating mini player.
 import { h, clear } from '../core/dom.js';
 import { icon } from '../core/icons.js';
-import { t, setLanguage, detect, onLanguage } from '../core/i18n.js';
+import { t, setLanguage, detect, fromTag, lang, onLanguage } from '../core/i18n.js';
 import * as prefs from '../core/prefs.js';
 import * as kit from './kit.js';
 import * as native from './native.js';
@@ -77,10 +77,10 @@ function syncPrefs() {
   const storage = (globalThis.browser ?? globalThis.chrome)?.storage?.local;
   if (!storage) return;
   // The site's language goes along too: the offline page has no DLsite page to read it from.
-  const push = () => { try { storage.set({ 'dlook-next-prefs': prefs.all(), 'dlook-next-lang': document.documentElement.lang || '' })?.catch?.(() => {}); } catch {} };
+  const push = () => { try { storage.set({ 'dlook-next-prefs': prefs.all(), 'dlook-next-lang': lang() })?.catch?.(() => {}); } catch {} };
   push();
   prefs.onChange(push);
-  new MutationObserver(push).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+  onLanguage(push);
 }
 
 /** Official full-screen viewers have their own close button; DLook's chrome stays out of the way. */
@@ -444,7 +444,11 @@ export async function start({ host, asset, extension, styles, version = 'dev', s
   });
 
   // Language follows the site; it can change when the person switches it in DLsite Play.
-  if (!standalone) new MutationObserver(() => setLanguage(detect())).observe(root, { attributes: true, attributeFilter: ['lang'] });
+  // Play sets <html lang> from its i18n on every language change, so a change there is followed.
+  if (!standalone) {
+    setLanguage(detect());
+    new MutationObserver(() => { if (root.lang) setLanguage(fromTag(root.lang)); }).observe(root, { attributes: true, attributeFilter: ['lang'] });
+  }
   onLanguage(() => {
     label();
     for (const [key, entry] of cache) { if (entry !== current) { entry.destroy?.(); cache.delete(key); } }

@@ -17,7 +17,7 @@ const zhCN = {
   hide: '隐藏作品', unhide: '取消隐藏', hiddenDone: '已隐藏该作品', unhiddenDone: '已取消隐藏', openOfficial: '在官方页面打开', zipDownload: '下载 ZIP 压缩包',
   playFolder: '播放此文件夹', addToPlaylist: '加入播放列表', noFiles: '这个文件夹是空的', loadFailed: '加载失败', retry: '重试',
   authorization: '授权失败，请确认已登录且能在线播放。', catalog: '无法读取文件列表，请重试。', media: '部分音视频下载失败，请重试。',
-  storage: '浏览器无法写入暂存，请检查本地存储。', quota: '空间不足，请删除部分暂存作品后重试。', noAudio: '这个作品没有可暂存的音频或视频。', stopped: '暂存已暂停。',
+  storage: '浏览器无法写入暂存，请检查本地存储。', quota: '空间不足，请删除部分暂存作品后重试。', noAudio: '这个作品没有可暂存的音频或视频。', offlineNow: '当前处于离线状态，联网后才能暂存。', loginRequired: '登录已失效，请重新登录 DLsite 后再暂存。', workInfoFailed: '无法读取作品信息，请稍后重试。', networkFailed: '网络连接失败，请检查网络后重试。', notMediaWork: '这部作品不是音声或视频作品，没有可暂存的内容。', notEncodable: 'DLsite 没有为这部作品提供在线播放版本，无法暂存。可以使用「下载 ZIP 压缩包」。', noEntitlement: '当前账号对这部作品没有播放权限，无法暂存。请确认登录的是购买该作品的账号。', noPlayableVersion: '文件列表里有音视频，但 Play 没有提供可暂存的版本（例如视频不是 HLS 格式）。', catalogDenied: '没有权限读取这部作品的文件列表，请确认登录状态。', catalogMissing: 'Play 上找不到这部作品的文件列表，作品可能正在更新，请稍后重试。', mediaDenied: n => `${n} 个文件因授权过期或无权限下载失败，请刷新页面后点「继续暂存」。`, mediaFailed: n => `${n} 个文件下载失败（服务器错误），请稍后点「继续暂存」。`, mediaNetwork: n => `${n} 个文件因网络中断下载失败，请点「继续暂存」。`, timedOut: '请求超时，请检查网络后点「继续暂存」。', connectionLost: '网络已断开，暂存已暂停。联网后点「继续暂存」即可从断点继续。', stopped: '暂存已暂停。',
   newMylist: '新建我的列表', newPlaylist: '新建播放列表', listName: '列表名称', cancel: '取消', create: '创建', createFailed: '创建失败，请重试。',
   rename: '重命名', save: '保存', delete: '删除', deleteConfirm: t => `删除「${t}」？此操作无法撤销。`, playAll: '播放全部', shuffle: '随机播放',
   emptyMylist: '这个列表还没有作品。在作品页点「加入我的列表」。', emptyPlaylist: '这个播放列表还没有音轨。在作品文件列表里添加。',
@@ -60,7 +60,7 @@ const zhTW = {
   unhiddenDone: '已取消隱藏', openOfficial: '在官方頁面開啟', zipDownload: '下載 ZIP 壓縮檔', playFolder: '播放此資料夾', addToPlaylist: '加入播放清單', noFiles: '此資料夾是空的',
   loadFailed: '載入失敗', retry: '重試', authorization: '授權失敗，請確認已登入且可線上播放。', catalog: '無法讀取檔案清單，請再試一次。',
   media: '部分影音下載失敗，請再試一次。', storage: '瀏覽器無法寫入暫存，請檢查本機儲存空間。', quota: '空間不足，請刪除部分暫存作品後再試。',
-  noAudio: '此作品沒有可暫存的音訊或影片。', stopped: '已暫停暫存。', newMylist: '新增我的清單', newPlaylist: '新增播放清單', listName: '清單名稱',
+  noAudio: '此作品沒有可暫存的音訊或影片。', offlineNow: '目前處於離線狀態，連線後才能暫存。', loginRequired: '登入已失效，請重新登入 DLsite 後再暫存。', workInfoFailed: '無法讀取作品資訊，請稍後再試。', networkFailed: '網路連線失敗，請檢查網路後再試。', notMediaWork: '這部作品不是音聲或影片作品，沒有可暫存的內容。', notEncodable: 'DLsite 沒有為這部作品提供線上播放版本，無法暫存。可以使用「下載 ZIP 壓縮檔」。', noEntitlement: '目前帳號對這部作品沒有播放權限，無法暫存。請確認登入的是購買該作品的帳號。', noPlayableVersion: '檔案清單中有影音，但 Play 沒有提供可暫存的版本（例如影片不是 HLS 格式）。', catalogDenied: '沒有權限讀取這部作品的檔案清單，請確認登入狀態。', catalogMissing: 'Play 上找不到這部作品的檔案清單，作品可能正在更新，請稍後再試。', mediaDenied: n => `${n} 個檔案因授權過期或無權限下載失敗，請重新整理後點「繼續暫存」。`, mediaFailed: n => `${n} 個檔案下載失敗（伺服器錯誤），請稍後點「繼續暫存」。`, mediaNetwork: n => `${n} 個檔案因網路中斷下載失敗，請點「繼續暫存」。`, timedOut: '請求逾時，請檢查網路後點「繼續暫存」。', connectionLost: '網路已中斷，暫存已暫停。連線後點「繼續暫存」即可從中斷處繼續。', stopped: '已暫停暫存。', newMylist: '新增我的清單', newPlaylist: '新增播放清單', listName: '清單名稱',
   create: '建立', createFailed: '建立失敗，請再試一次。', rename: '重新命名', save: '儲存', delete: '刪除', deleteConfirm: t => `刪除「${t}」？此操作無法復原。`,
   emptyMylist: '此清單還沒有作品。在作品頁點選「加入我的清單」。', emptyPlaylist: '此播放清單還沒有音軌。可從作品的檔案清單加入。',
   emptyCollections: '還沒有清單', edit: '編輯', remove: '移除', chooseList: '選擇清單', added: n => `已加入「${n}」`, removed: '已移除', updateFailed: '更新失敗，請再試一次。',
@@ -100,7 +100,7 @@ const en = {
   playFolder: 'Play this folder', addToPlaylist: 'Add to playlist', noFiles: 'This folder is empty', loadFailed: 'Could not load', retry: 'Retry',
   authorization: 'Authorization failed. Check that you can play this work online.', catalog: 'Could not load the file list. Try again.',
   media: 'Some audio or video could not be downloaded. Try again.', storage: 'Could not write the offline copy. Check browser storage.',
-  quota: 'Storage is full. Remove some saved works and try again.', noAudio: 'This work has no audio or video to save.', stopped: 'Saving paused.',
+  quota: 'Storage is full. Remove some saved works and try again.', noAudio: 'This work has no audio or video to save.', offlineNow: 'You are offline. Connect to save this work.', loginRequired: 'Your session has expired. Log in to DLsite again and retry.', workInfoFailed: 'Could not load the work information. Try again later.', networkFailed: 'Network error. Check your connection and try again.', notMediaWork: 'This is not an audio or video work, so there is nothing to save.', notEncodable: 'DLsite offers no streaming version of this work, so it cannot be saved. Use "Download ZIP" instead.', noEntitlement: 'This account cannot play this work. Make sure you are logged in with the account that bought it.', noPlayableVersion: 'The work has media files, but Play offers no version that can be saved (e.g. video that is not HLS).', catalogDenied: 'No permission to read the file list. Check that you are logged in.', catalogMissing: 'Play has no file list for this work right now. It may be updating; try again later.', mediaDenied: n => `${n} file(s) failed: the authorization expired or was refused. Reload and tap "Resume saving".`, mediaFailed: n => `${n} file(s) failed with a server error. Tap "Resume saving" later.`, mediaNetwork: n => `${n} file(s) failed because the connection dropped. Tap "Resume saving".`, timedOut: 'The request timed out. Check your connection and tap "Resume saving".', connectionLost: 'Connection lost, saving paused. Tap "Resume saving" when back online to continue.', stopped: 'Saving paused.',
   newMylist: 'New list', newPlaylist: 'New playlist', listName: 'List name', cancel: 'Cancel', create: 'Create', createFailed: 'Could not create the list. Try again.',
   rename: 'Rename', save: 'Save', delete: 'Delete', deleteConfirm: t => `Delete “${t}”? This cannot be undone.`, playAll: 'Play all', shuffle: 'Shuffle',
   emptyMylist: 'No works yet. Use “Add to list” on a work.', emptyPlaylist: 'No tracks yet. Add them from a work’s file list.',
@@ -144,7 +144,7 @@ const ja = {
   playFolder: 'このフォルダを再生', addToPlaylist: 'プレイリストに追加', noFiles: 'このフォルダは空です', loadFailed: '読み込めませんでした', retry: '再試行',
   authorization: '認証できません。ログイン状態と再生権限を確認してください。', catalog: 'ファイル一覧を取得できません。',
   media: '一部の音声・動画をダウンロードできませんでした。', storage: '保存できません。ブラウザのストレージを確認してください。',
-  quota: '空き容量が不足しています。', noAudio: '保存できる音声・動画がありません。', stopped: '保存を一時停止しました。',
+  quota: '空き容量が不足しています。', noAudio: '保存できる音声・動画がありません。', offlineNow: 'オフラインです。接続してから保存してください。', loginRequired: 'ログインの有効期限が切れました。DLsite に再ログインしてください。', workInfoFailed: '作品情報を読み込めませんでした。時間をおいて再試行してください。', networkFailed: 'ネットワークに接続できません。接続を確認してください。', notMediaWork: '音声・動画作品ではないため、保存できる内容がありません。', notEncodable: 'この作品にはストリーミング版がないため保存できません。「ZIPでダウンロード」をご利用ください。', noEntitlement: 'このアカウントには再生権限がありません。購入したアカウントでログインしているか確認してください。', noPlayableVersion: '音声・動画ファイルはありますが、保存できる形式が Play にありません（HLS 以外の動画など）。', catalogDenied: 'ファイル一覧を読み込む権限がありません。ログイン状態を確認してください。', catalogMissing: 'Play にこの作品のファイル一覧がありません。更新中の可能性があります。', mediaDenied: n => `${n} 件が認証切れ・権限なしで失敗しました。再読み込みして「保存を再開」を押してください。`, mediaFailed: n => `${n} 件がサーバーエラーで失敗しました。しばらくして「保存を再開」を押してください。`, mediaNetwork: n => `${n} 件が通信切断で失敗しました。「保存を再開」を押してください。`, timedOut: 'タイムアウトしました。接続を確認して「保存を再開」を押してください。', connectionLost: '通信が切れたため一時停止しました。接続後「保存を再開」で続きから保存できます。', stopped: '保存を一時停止しました。',
   newMylist: 'マイリストを作成', newPlaylist: 'プレイリストを作成', listName: 'リスト名', cancel: 'キャンセル', create: '作成', createFailed: '作成できませんでした。',
   rename: '名前を変更', save: '保存', delete: '削除', deleteConfirm: t => `「${t}」を削除しますか？`, playAll: 'すべて再生', shuffle: 'シャッフル',
   emptyMylist: '作品がありません。作品ページの「マイリストに追加」から登録できます。', emptyPlaylist: 'トラックがありません。作品のファイル一覧から追加できます。',
@@ -200,11 +200,42 @@ let current = en;
 let language = 'en';
 const listeners = new Set();
 
-export function detect() {
-  const raw = (document.documentElement.lang || navigator.language || 'en').toLowerCase().replaceAll('_', '-');
+/** A language tag ('zh-CN', 'ja', 'zh_TW'…) to one of DLook's languages. */
+export function fromTag(tag) {
+  const raw = String(tag || 'en').toLowerCase().replaceAll('_', '-');
   if (raw.startsWith('zh')) return /tw|hk|hant/.test(raw) ? 'zh-tw' : 'zh-cn';
   const base = raw.split('-')[0];
   return dictionaries[base] ? base : 'en';
+}
+
+// DLsite Play's own choice (i18n chunk of play.dlsite.com): the `locale` cookie that
+// www.dlsite.com's language switch writes, then navigator.language(s), matched exactly
+// against this table; nothing matching means English.
+const SITE_LOCALES = { en: 'en', 'en-us': 'en', ja: 'ja', 'ja-jp': 'ja', 'zh-cn': 'zh-cn', 'zh-hans-cn': 'zh-cn', 'zh-tw': 'zh-tw', 'zh-hant-tw': 'zh-tw', ko: 'ko', 'ko-kr': 'ko' };
+function cookie(name) {
+  for (const part of document.cookie.split(';')) {
+    const [key, ...value] = part.trim().split('=');
+    if (key === name) { try { return decodeURIComponent(value.join('=')); } catch { return value.join('='); } }
+  }
+  return '';
+}
+export function siteLanguage() {
+  for (const candidate of [cookie('locale'), navigator.language, ...(navigator.languages ?? [])]) {
+    const match = candidate && SITE_LOCALES[candidate.toLowerCase().replace('_', '-')];
+    if (match) return match;
+  }
+  return 'en';
+}
+
+/**
+ * On dlsite.com, decide like DLsite Play does instead of reading <html lang>: the page is
+ * served as lang="ja" and Play only corrects it once its own i18n has started, which can
+ * happen after DLook has read it (seen on Firefox for Android). Elsewhere (the extension's
+ * offline page, the dev harness) <html lang> is the source.
+ */
+export function detect() {
+  if (/(?:^|\.)dlsite\.com$/.test(location.hostname)) return siteLanguage();
+  return fromTag(document.documentElement.lang || navigator.language);
 }
 
 export function setLanguage(next) {

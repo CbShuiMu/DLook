@@ -165,15 +165,15 @@ export async function create(app, route) {
   function paintOfflineLine(status, job) {
     const parts = [];
     if (status?.total) parts.push(t('savedCount', status.saved, status.total));
-    if (status?.message) parts.push(t(status.message));
+    if (status?.message) parts.push(t(status.message, status.failed));
     if (status?.status >= 400) parts.push(`(HTTP ${status.status})`);
     offlineLine.textContent = job || status?.message || (status && status.saved < status.total) ? parts.join(' · ') : '';
     offlineLine.toggleAttribute('data-error', Boolean(status?.message && status.message !== 'stopped'));
   }
   async function saveOffline() {
     const locale = offline.localeFor(lang());
-    const work = await source.identify(workno, locale).catch(() => null);
-    if (!work) { kit.toast(t('noAudio'), { icon: 'warning' }); return; }
+    const { work, reason, status } = await source.eligibility(workno, locale).catch(() => ({ reason: 'networkFailed' }));
+    if (!work) { kit.toast(status ? `${t(reason)} (HTTP ${status})` : t(reason), { icon: 'warning', duration: 4200 }); return; }
     offline.save(workno, work);
   }
   function offlineMenu(anchor) {

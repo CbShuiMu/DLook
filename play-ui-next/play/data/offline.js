@@ -71,7 +71,7 @@ export async function save(workno, work) {
   if (current && current.saved === current.total) return;
   // The first save is the moment to ask for persistent storage (no prompt in most browsers).
   persist().catch(() => {});
-  const entry = { saved: current?.saved ?? 0, total: current?.total ?? 0, message: '', status: undefined, fraction: 0, controller: new AbortController() };
+  const entry = { saved: current?.saved ?? 0, total: current?.total ?? 0, message: '', status: undefined, failed: 0, fraction: 0, controller: new AbortController() };
   const { signal } = entry.controller;
   jobs.set(workno, entry);
   emit(workno);
@@ -80,7 +80,8 @@ export async function save(workno, work) {
     offlinePage = warmOfflinePage();
     navigator.storage?.persist?.().catch(() => {});
     const catalog = await source.catalog(workno, signal);
-    if (!catalog.tracks.length) { entry.message = 'noAudio'; return; }
+    // Media files listed without a version Play can stream (e.g. video that is not HLS).
+    if (!catalog.tracks.length) { entry.message = catalog.unitCount ? 'noPlayableVersion' : 'noAudio'; return; }
     phase = 'storage';
     const record = await store.start(work, catalog.revision, catalog.tracks, catalog);
     if (!record.hasCover) {
@@ -102,7 +103,10 @@ export async function save(workno, work) {
           : await download.audio(track.asset);
       } catch (error) {
         if (signal.aborted || error.phase === 'authorization' || !error.phase) throw error;
-        entry.message = 'media';
+        // Without a connection every remaining track would fail the same way.
+        if (!navigator.onLine) throw error;
+        entry.failed++;
+        entry.message = [401, 403].includes(error.status) ? 'mediaDenied' : error.status ? 'mediaFailed' : 'mediaNetwork';
         entry.status = error.status;
         continue;
       }
@@ -112,14 +116,30 @@ export async function save(workno, work) {
       emit(workno);
     }
   } catch (error) {
-    entry.message = error?.name === 'AbortError' ? 'stopped' : error?.name === 'QuotaExceededError' ? 'quota' : error?.phase ?? phase;
+    entry.message = failureMessage(error, phase);
     entry.status = error?.status;
   } finally {
     if (entry.saved && !signal.aborted) await Promise.all([offlinePage, artwork]);
     jobs.delete(workno);
-    lastResult.set(workno, { saved: entry.saved, total: entry.total, message: entry.message, status: entry.status });
+    lastResult.set(workno, { saved: entry.saved, total: entry.total, message: entry.message, status: entry.status, failed: entry.failed });
     emit(workno);
   }
+}
+
+/** One i18n key per way a save can fail (see the offline* / media* strings). */
+function failureMessage(error, phase) {
+  if (error?.name === 'AbortError') return 'stopped';
+  if (error?.name === 'TimeoutError') return 'timedOut';
+  if (error?.name === 'QuotaExceededError') return 'quota';
+  if (!navigator.onLine) return 'connectionLost';
+  const failedPhase = error?.phase ?? phase;
+  const status = error?.status;
+  if (failedPhase === 'storage') return 'storage';
+  if (!status && error?.cause instanceof TypeError) return 'networkFailed';
+  if (failedPhase === 'authorization') return status === 401 ? 'loginRequired' : 'authorization';
+  if (failedPhase === 'catalog') return [401, 403].includes(status) ? 'catalogDenied' : status === 404 ? 'catalogMissing' : 'catalog';
+  if (failedPhase === 'media') return [401, 403].includes(status) ? 'mediaDenied' : 'mediaFailed';
+  return failedPhase || 'storage';
 }
 
 const lastResult = new Map();
