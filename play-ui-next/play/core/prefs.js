@@ -7,6 +7,7 @@ const defaults = {
   librarySort: 'purchased',  // purchased | purchasedOld | release | title | circle | recent
   libraryLayout: 'grid',     // grid | list
   libraryDensity: 'comfortable',
+  posterWall: false,         // library work cards show the cover only (no title / circle)
   libraryCategory: 'all',
   skipBack: 15,
   skipForward: 30,

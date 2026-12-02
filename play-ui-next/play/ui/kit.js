@@ -92,7 +92,8 @@ let toastTimer;
 export function toast(message, { icon: name = 'check', duration = 2400 } = {}) {
   if (!layer || !message) return;
   layer.querySelector('.toast')?.remove();
-  const node = h('div', { class: 'toast glass', role: 'status' }, name ? icon(name) : null, h('span', { text: message }));
+  const node = h('div', { class: 'toast glass', role: name === 'warning' ? 'alert' : 'status', dataset: { tone: name === 'warning' ? 'warning' : '' } },
+    name ? h('span', { class: 'toast-icon' }, icon(name)) : null, h('span', { class: 'toast-text', text: message }));
   layer.append(node);
   animate(node, [{ opacity: 0, transform: 'translate(-50%, 12px) scale(.96)' }, { opacity: 1, transform: 'translate(-50%, 0) scale(1)' }], { duration: 360 });
   clearTimeout(toastTimer);
@@ -341,6 +342,33 @@ export function errorState(message, retry) {
 }
 
 /** Staggered entrance for freshly rendered children (cards, rows). */
+/**
+ * Fades children of `container` in as they scroll into view (also children appended later,
+ * e.g. by paging). Each batch that appears together is staggered. Returns a stop function.
+ */
+export function reveal(container, { step = 18, max = 14, distance = 10 } = {}) {
+  if (reducedMotion.matches || typeof IntersectionObserver !== 'function') return () => {};
+  const io = new IntersectionObserver(entries => {
+    const shown = entries.filter(entry => entry.isIntersecting).map(entry => entry.target)
+      .sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+    shown.forEach((node, index) => {
+      io.unobserve(node);
+      node.classList.remove('reveal-pending');
+      node.animate?.([{ opacity: 0, transform: `translateY(${distance}px) scale(.985)` }, { opacity: 1, transform: 'none' }],
+        { duration: 420, delay: Math.min(index, max) * step, easing: spring, fill: 'backwards' });
+    });
+  }, { threshold: 0.01 });
+  const watch = node => { if (node instanceof Element) { node.classList.add('reveal-pending'); io.observe(node); } };
+  [...container.children].forEach(watch);
+  const mo = new MutationObserver(records => records.forEach(record => record.addedNodes.forEach(watch)));
+  mo.observe(container, { childList: true });
+  return () => {
+    io.disconnect();
+    mo.disconnect();
+    for (const node of container.querySelectorAll(':scope > .reveal-pending')) node.classList.remove('reveal-pending');
+  };
+}
+
 export function stagger(nodes, { step = 18, max = 14, distance = 10 } = {}) {
   if (reducedMotion.matches) return;
   [...nodes].slice(0, max).forEach((node, index) => {

@@ -70,7 +70,16 @@ export async function create(app, route) {
     clear(metaNode, ...facts);
     const image = work?.image ?? info?.images?.main;
     if (image && !heroCover.firstChild) {
-      heroCover.append(coverImage(image, { eager: true }));
+      const img = coverImage(image, { eager: true });
+      // The card takes the image's own proportions, so the whole cover shows (no cropping).
+      const fit = () => {
+        if (!img.naturalWidth || !img.naturalHeight) return;
+        heroCover.style.setProperty('--ratio', String(img.naturalWidth / img.naturalHeight));
+        heroCover.setAttribute('data-fit', '');
+      };
+      img.addEventListener('load', fit);
+      if (img.complete) fit();
+      heroCover.append(img);
       covers.cached(image).then(url => { heroBackdrop.style.backgroundImage = `url(${JSON.stringify(url ?? image)})`; });
     }
     paintPrimary();
@@ -242,7 +251,8 @@ export async function create(app, route) {
       info?.downloadable === false ? null : { label: info?.pc_file_size ? `${t('zipDownload')} · ${formatBytes(info.pc_file_size)}` : t('zipDownload'), icon: 'download', immediate: true, onSelect: downloadZip },
       tree && flatten(tree).some(file => file.kind === 'audio' || file.kind === 'video')
         ? { label: t('importCaptionsBatch'), icon: 'captions', immediate: true, onSelect: importCaptions } : null,
-      { label: t('openOfficial'), icon: 'external', onSelect: () => openOfficial(`/work/${workno}`) },
+      // The work's DLsite store page through DLook's affiliate link (DLaf, aid DL00k).
+      { label: t('viewInStore'), icon: 'external', immediate: true, onSelect: () => window.open(storeLink(workno), '_blank', 'noopener') },
     ].filter(Boolean), { title: titleNode.textContent });
   }
   /**
@@ -258,6 +268,11 @@ export async function create(app, route) {
     window.open(url, '_blank', 'noopener,noreferrer');
   }
   /** Shows the official screen for this URL (DLook steps aside). */
+  /** DLsite redirects /home/work/ to the work's own floor (maniax, books, pro…). */
+  function storeLink(id) {
+    const target = `https://www.dlsite.com/home/work/=/product_id/${encodeURIComponent(id)}.html?utm_medium=affiliate&utm_campaign=bnlink&utm_content=text`;
+    return `https://dlaf.jp/home/dlaf/=/aid/DL00k/url/${encodeURIComponent(target)}`;
+  }
   function openOfficial(path) {
     app.go(path);
     document.documentElement.setAttribute('data-dn-pass', '');
@@ -498,6 +513,45 @@ export async function create(app, route) {
     app.player.on('change', () => { paintPrimary(); paintFiles(); }),
     offOffline,
   ];
+  /*
+   * Desktop: the sticky left column (cover, title, credits, actions) must fit the visible
+   * height. The title takes whatever height is left over: shown whole when it fits (DLsite
+   * titles are at most 100 characters), otherwise clamped to the remaining space.
+   */
+  let fitFrame = 0;
+  function fitTitle() {
+    cancelAnimationFrame(fitFrame);
+    fitFrame = requestAnimationFrame(() => {
+      titleNode.style.removeProperty('-webkit-line-clamp');
+      titleNode.style.removeProperty('max-height');
+      titleNode.removeAttribute('data-clamped');
+      const aside = titleNode.closest('.work-aside');
+      if (!aside || app.mode() !== 'desktop' || !node.isConnected) return;
+      const style = getComputedStyle(scroller);
+      const frameStyle = getComputedStyle(app.frame);
+      const gap = parseFloat(frameStyle.getPropertyValue('--side-gap')) || 14;
+      const dock = app.frame.hasAttribute('data-playing') ? (parseFloat(frameStyle.getPropertyValue('--dock-h')) || 84) + gap : 0;
+      const available = scroller.clientHeight - parseFloat(style.paddingTop) - dock - gap - 8;
+      const titleHeight = titleNode.getBoundingClientRect().height;
+      const others = aside.getBoundingClientRect().height - titleHeight;
+      const line = parseFloat(getComputedStyle(titleNode).lineHeight) || 32;
+      const maxHeight = Math.max(line, available - others);
+      if (titleHeight <= maxHeight) return;
+      const fits = Math.max(1, Math.floor(maxHeight / line));
+      titleNode.setAttribute('data-clamped', '');
+      titleNode.style.setProperty('-webkit-line-clamp', String(fits));
+      titleNode.style.setProperty('max-height', `${maxHeight}px`);
+    });
+  }
+  const fitObserver = new ResizeObserver(fitTitle);
+  fitObserver.observe(scroller);
+  fitObserver.observe(heroCover);
+  [circleNode, castNode, metaNode, primary, offlineLine].forEach(element => fitObserver.observe(element));
+  const playingObserver = new MutationObserver(fitTitle);
+  playingObserver.observe(app.frame, { attributes: true, attributeFilter: ['data-playing', 'data-mode'] });
+  new MutationObserver(fitTitle).observe(titleNode, { childList: true, characterData: true, subtree: true });
+  unsubscribe.push(() => { fitObserver.disconnect(); playingObserver.disconnect(); cancelAnimationFrame(fitFrame); });
+
   // Desktop: the hero keeps a little parallax of its blurred backdrop while scrolling.
   scroller.addEventListener('scroll', () => { heroBackdrop.style.transform = `translateY(${Math.min(120, scroller.scrollTop * 0.3)}px)`; }, { passive: true });
 

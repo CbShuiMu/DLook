@@ -89,6 +89,7 @@
 .app[data-mode="mobile"] .work-layout { display: grid; gap: 22px; }
 .app[data-mode="mobile"] .hero { margin-inline: calc(var(--page-pad) * -1); padding: 0 var(--page-pad); }
 .app[data-mode="mobile"] .hero-cover { width: min(100%, 420px); justify-self: center; }
+.app[data-mode="mobile"] .hero-cover[data-fit] { width: min(100%, 420px, calc(var(--hero-max-h, 62vh) * var(--ratio))); }
 .app[data-mode="mobile"] .hero-text { text-align: center; justify-items: center; }
 .app[data-mode="mobile"] .work-title { font-size: 22px; }
 .app[data-mode="mobile"] .work-cast { justify-content: center; }

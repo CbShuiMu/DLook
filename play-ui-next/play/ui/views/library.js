@@ -119,7 +119,10 @@ export async function create(app, route) {
     app.native.activate('sync').catch(() => {});
     try { await state.syncLibrary(); kit.toast(t('synced')); } catch { kit.toast(t('syncFailed'), { icon: 'warning' }); }
   }
-  function applyDensity() { node.dataset.density = prefs.get('libraryDensity'); }
+  function applyDensity() {
+    node.dataset.density = prefs.get('libraryDensity');
+    node.toggleAttribute('data-poster', Boolean(prefs.get('posterWall')));
+  }
   applyDensity();
 
   /* ---------------- data shaping */
@@ -168,7 +171,7 @@ export async function create(app, route) {
   }
 
   /* ---------------- rendering */
-  let pending = [], rendered = 0, renderMode = '';
+  let pending = [], rendered = 0, renderMode = '', stopReveal = () => {};
   const observer = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) more(); }, { root: scroller, rootMargin: '900px 0px' });
   observer.observe(sentinel);
 
@@ -210,6 +213,7 @@ export async function create(app, route) {
           onPlay: ['audio', 'video'].includes(categoryOf(work)) ? () => quickPlay(work) : undefined,
         });
       const container = h('div', { class: layout === 'list' ? 'rows' : 'grid works-grid' });
+      stopReveal();
       clear(results, container);
       rendered = 0;
       if (!pending.length) {
@@ -220,8 +224,9 @@ export async function create(app, route) {
               : sync.running ? h('div', { class: 'loading-block' }, kit.spinner(), h('p', { text: t('syncing', sync.value, sync.max) }))
                 : kit.emptyState('library', t('emptyLibrary'), t('emptyLibraryHint'), kit.pill('sync', t('sync'), () => syncNow(), { tone: 'soft' })));
       } else {
+        // Every card fades in when it scrolls into view, not only the first screen.
+        stopReveal = kit.reveal(container);
         more();
-        if (!kit.reducedMotion.matches) kit.stagger(container.children);
       }
     } else {
       let groups = people(works, view);
@@ -230,10 +235,11 @@ export async function create(app, route) {
       renderMode = view;
       build = ([name, list]) => personCard(name, list, `/library/${view === 'voices' ? 'voice' : 'author'}/${encodeURIComponent(name)}`);
       const container = h('div', { class: 'grid people-grid' });
+      stopReveal();
       clear(results, container);
       rendered = 0;
       if (!pending.length) clear(results, kit.emptyState(view === 'voices' ? 'mic' : 'people', query ? t('noResults') : t('emptyLibrary')));
-      else { more(); kit.stagger(container.children); }
+      else { stopReveal = kit.reveal(container); more(); }
     }
     renderShelf();
     scaffold.setTitle(titleText, isPerson || isHidden ? t('count', works.length) : works.length ? t('count', works.length) : '');
@@ -295,6 +301,7 @@ export async function create(app, route) {
   /* ---------------- live updates */
   const unsubscribe = [
     state.on('library', schedule), state.on('hidden', schedule), state.on('activity', schedule), state.on('history', schedule),
+    prefs.onChange(name => { if (name === 'posterWall') applyDensity(); }),
     state.on('sync', sync => {
       syncLine.hidden = !sync.running;
       syncLine.querySelector('span').textContent = t('syncing', sync.value, sync.max);
@@ -346,6 +353,6 @@ export async function create(app, route) {
       if (!isPerson && !isHidden) viewSwitch.select(view);
       if (dirty) { dirty = false; render(); }
     },
-    destroy() { observer.disconnect(); unsubscribe.forEach(off => off()); },
+    destroy() { stopReveal(); observer.disconnect(); unsubscribe.forEach(off => off()); },
   };
 }

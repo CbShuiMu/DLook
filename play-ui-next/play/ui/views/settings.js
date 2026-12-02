@@ -74,6 +74,7 @@ export async function create(app) {
     group(t('appearance'),
       row({ icon: 'palette', tint: 'accent', label: t('accent'), trailing: accent }),
       row({ icon: 'moon', tint: 'indigo', label: t('mode'), trailing: appearance }),
+      row({ icon: 'photo', tint: 'pink', label: t('posterWall'), trailing: toggle('posterWall') }),
       row({ icon: 'sparkle', tint: 'teal', label: t('reduceMotion'), trailing: motionToggle() })),
     group(t('playback'),
       row({ icon: 'back15', tint: 'orange', label: t('skipBack'), trailing: choice('skipBack', [[5, '5s'], [10, '10s'], [15, '15s'], [30, '30s']]) }),

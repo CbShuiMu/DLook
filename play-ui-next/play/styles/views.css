@@ -79,12 +79,23 @@
 .results .section-head:first-child { margin-top: 8px; }
 .sentinel { height: 1px; }
 .library[data-density="compact"] { --card-min: var(--card-min-compact); }
+/* Poster wall: work cards are just their covers (the title stays in title / aria). */
+.library[data-poster] .work-card .card-text { display: none; }
+.library[data-poster] .works-grid { row-gap: var(--poster-gap, 14px); }
 
 /* ---------------- work page */
 .work-title { font-size: 26px; font-weight: 800; letter-spacing: -.015em; line-height: 1.22; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .hero { position: relative; display: grid; gap: 18px; }
 .hero-cover { position: relative; aspect-ratio: 4 / 3; border-radius: var(--r-lg); overflow: hidden; background: var(--placeholder); box-shadow: var(--shadow-3); }
 .hero-cover .cover-img { transition: opacity 500ms ease, transform 900ms var(--spring); }
+/* Sized from the image: full width of the column (the cover's maximum width) at the image's own
+   ratio; very tall covers narrow down so the card stays within --hero-max-h. */
+.hero-cover[data-fit] {
+  aspect-ratio: var(--ratio);
+  width: min(100%, calc(var(--hero-max-h, 72vh) * var(--ratio)));
+  justify-self: center;
+}
+.hero-cover[data-fit] .cover-img { object-fit: contain; object-position: center; }
 .hero-backdrop {
   position: absolute;
   z-index: -1;

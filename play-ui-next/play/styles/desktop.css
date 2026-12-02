@@ -89,6 +89,12 @@
 /* Work page: sticky hero on the left, files on the right. */
 .app[data-mode="desktop"] .work-layout { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 44px; align-items: start; }
 .app[data-mode="desktop"] .work-aside { position: sticky; top: 8px; }
+/* DLsite titles are at most 100 characters (7 lines in the 400px column, 9-10 at 260-320px).
+   Shown whole; work.js clamps it (data-clamped) only when the column would not fit the window. */
+.app[data-mode="desktop"] .work-title { display: block; -webkit-line-clamp: unset; overflow: visible; overflow-wrap: anywhere; }
+.app[data-mode="desktop"] .work-title[data-clamped] { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+/* Keeps cover + title + actions within the sticky column on short windows. */
+.app[data-mode="desktop"] .work-layout { --hero-max-h: 52vh; }
 .app[data-mode="desktop"] :is(.hero-backdrop, .list-backdrop) { display: none; }
 .app[data-mode="desktop"] .work-main .section-head:first-child { margin-top: 0; }
 .app[data-mode="desktop"] .details-section { margin-top: 8px; }

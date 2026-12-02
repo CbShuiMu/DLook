@@ -160,3 +160,4 @@
   .card-play { opacity: 1; transform: none; width: 34px; height: 34px; right: 7px; bottom: 9px; }
   .card-play .i { width: 17px; height: 17px; }
 }
+.reveal-pending { opacity: 0; }

@@ -54,9 +54,16 @@ export async function eligibility(workno, locale) {
   }
   if (!work) return { reason: 'workInfoFailed' };
   if (!audioTypes.has(work.work_type)) return { reason: 'notMediaWork' };
-  if (!work.encodable) return { reason: 'notEncodable' };
-  if (work.sales_date == null && (!work.entitlement_type || work.entitlement_type === 'none')) return { reason: 'noEntitlement' };
+  const flagged = !work.encodable ? 'notEncodable'
+    : work.sales_date == null && (!work.entitlement_type || work.entitlement_type === 'none') ? 'noEntitlement' : null;
+  // These flags are only hints: some works (e.g. translated editions) carry them and still
+  // stream fine. When the file list offers streamable tracks, the work can be saved.
+  if (flagged && !(await streamable(workno))) return { reason: flagged };
   return { work: describe(work, workno, locale) };
+}
+
+async function streamable(workno) {
+  try { return (await catalog(workno)).tracks.length > 0; } catch { return false; }
 }
 
 /** Basic info when the work can be played or saved through DLook (audio/video works). */
