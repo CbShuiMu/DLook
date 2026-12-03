@@ -106,3 +106,7 @@ Found a page issue, missing information, or a feature you would like to see? Sha
 If DLook helped you find a favorite, consider giving this repository a **Star** or sharing [dlook.site](https://dlook.site) with someone who might find it useful.
 
 This repository provides an introduction to DLook, browser extensions, public API documentation, and a place to report issues.
+
+## License
+
+DLook is licensed under [GPL-3.0-only](LICENSE). Third-party components, icons, and materials remain subject to their respective licenses and terms of use.

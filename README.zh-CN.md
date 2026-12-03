@@ -106,3 +106,7 @@
 如果 DLook 帮你找到了喜欢的作品，欢迎 **Star** 这个仓库，或将 [dlook.site](https://dlook.site) 分享给同样需要的人。
 
 本仓库提供 DLook 网站介绍、浏览器扩展、公开 API 文档与问题反馈。
+
+## 许可证
+
+DLook 使用 [GPL-3.0-only 许可证](LICENSE)。第三方组件、图标和资料遵循各自的许可与使用条款。
