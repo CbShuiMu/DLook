@@ -5,11 +5,11 @@ import { icon } from '../core/icons.js';
 import { t } from '../core/i18n.js';
 import * as prefs from '../core/prefs.js';
 
-// Motion plays by default. With the "follow system" setting on, the OS reduce-motion
-// preference (e.g. Windows "Animation effects" off) turns animations down.
+// Motion plays by default ('full'). 'system' follows the OS reduce-motion preference (e.g.
+// Windows "Animation effects" off); 'off' turns every DLook animation off.
 const systemReduced = matchMedia('(prefers-reduced-motion: reduce)');
 export const reducedMotion = {
-  get matches() { return prefs.get('motion') === 'system' && systemReduced.matches; },
+  get matches() { const motion = prefs.get('motion'); return motion === 'off' || (motion === 'system' && systemReduced.matches); },
   onChange(listener) {
     systemReduced.addEventListener('change', listener);
     prefs.onChange(name => { if (name === 'motion') listener(); });
@@ -354,7 +354,7 @@ export function reveal(container, { step = 18, max = 14, distance = 10 } = {}) {
     shown.forEach((node, index) => {
       io.unobserve(node);
       node.classList.remove('reveal-pending');
-      node.animate?.([{ opacity: 0, transform: `translateY(${distance}px) scale(.985)` }, { opacity: 1, transform: 'none' }],
+      animate(node, [{ opacity: 0, transform: `translateY(${distance}px) scale(.985)` }, { opacity: 1, transform: 'none' }],
         { duration: 420, delay: Math.min(index, max) * step, easing: spring, fill: 'backwards' });
     });
   }, { threshold: 0.01 });

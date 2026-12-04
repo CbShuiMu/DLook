@@ -317,3 +317,23 @@
   border-width: 2px 2px 0 0;
   transform: translateY(-50%) rotate(45deg);
 }
+
+/* ---------------- genre filter */
+.filter-toggle { position: relative; }
+.filter-toggle[data-active] { color: var(--accent); }
+.filter-badge { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--accent); color: #fff; font-size: 10.5px; font-weight: 700; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; pointer-events: none; }
+.filter-badge:empty { display: none; }
+.genre-sheet { display: flex; flex-direction: column; }
+.as-dialog .genre-sheet { width: min(560px, 92vw); max-height: min(720px, 86vh); }
+.genre-mode { margin: 4px 0 12px; }
+.genre-group + .genre-group { margin-top: 14px; }
+.genre-group h3 { margin: 0 0 8px; font-size: 13.5px; font-weight: 600; color: var(--text-2, inherit); opacity: .85; }
+.genre-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.genre-chip { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid transparent; background: color-mix(in srgb, currentColor 7%, transparent); color: inherit; font: inherit; font-size: 13px; cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+.genre-chip:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.genre-chip[aria-pressed="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.genre-foot { display: flex; align-items: center; gap: 12px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent); }
+.genre-reset { padding: 0 14px; height: 44px; border: 0; background: none; color: inherit; font: inherit; font-size: 15px; cursor: pointer; border-radius: 10px; }
+.genre-reset:disabled { opacity: .4; cursor: default; }
+.genre-confirm { flex: 1; height: 44px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.genre-confirm:disabled { opacity: .45; cursor: default; }

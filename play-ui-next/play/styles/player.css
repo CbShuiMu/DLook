@@ -276,8 +276,9 @@
 .np-skin { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
 /* Video cards keep the cover's size. Before the first frame the cover shows as usual; once the
    video paints, the cover turns into a blurred backdrop behind the fitted video. */
-/* The video scales up proportionally until it fills the card's height (sides are cropped). */
-.full[data-video] .media { background: transparent; object-fit: cover; }
+/* The card takes the video's ratio (player.js) and the video is fitted whole: never cropped,
+   at most letterboxed while the ratio is still the cover's. */
+.full[data-video] .media { background: transparent; object-fit: contain; }
 .full[data-video] .media:fullscreen { object-fit: contain; }
 .full[data-video] .full-art[data-frame] .art-img { filter: blur(22px) saturate(1.2) brightness(.55); transform: scale(1.15); transition: filter var(--slow, .4s) ease; }
 :fullscreen.media, .media:fullscreen { background: #000; }

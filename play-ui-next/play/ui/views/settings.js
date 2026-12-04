@@ -49,11 +49,10 @@ export async function create(app) {
     return input;
   };
 
-  // On = follow the system's reduce-motion setting; off (default) = always animate.
-  const motionToggle = () => {
-    const input = h('input', { type: 'checkbox', class: 'switch', checked: prefs.get('motion') === 'system', onchange: () => prefs.set('motion', input.checked ? 'system' : 'full') });
-    return input;
-  };
+  // Animations: on (default), follow the system's reduce-motion setting, or all off.
+  const motionChoice = () => kit.segmented([
+    { value: 'full', label: t('motionOn') }, { value: 'system', label: t('motionSystem') }, { value: 'off', label: t('motionOff') },
+  ], ['full', 'system', 'off'].includes(prefs.get('motion')) ? prefs.get('motion') : 'full', value => prefs.set('motion', value), { label: t('motion'), className: 'compact' });
 
   const coverValue = h('span', { text: '…' });
   const offlineValue = h('span', { text: '…' });
@@ -75,7 +74,7 @@ export async function create(app) {
       row({ icon: 'palette', tint: 'accent', label: t('accent'), trailing: accent }),
       row({ icon: 'moon', tint: 'indigo', label: t('mode'), trailing: appearance }),
       row({ icon: 'photo', tint: 'pink', label: t('posterWall'), trailing: toggle('posterWall') }),
-      row({ icon: 'sparkle', tint: 'teal', label: t('reduceMotion'), trailing: motionToggle() })),
+      row({ icon: 'sparkle', tint: 'teal', label: t('motion'), trailing: motionChoice() })),
     group(t('playback'),
       row({ icon: 'back15', tint: 'orange', label: t('skipBack'), trailing: choice('skipBack', [[5, '5s'], [10, '10s'], [15, '15s'], [30, '30s']]) }),
       row({ icon: 'fwd30', tint: 'orange', label: t('skipForward'), trailing: choice('skipForward', [[10, '10s'], [15, '15s'], [30, '30s'], [60, '60s']]) }),

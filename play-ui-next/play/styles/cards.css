@@ -161,3 +161,5 @@
   .card-play .i { width: 17px; height: 17px; }
 }
 .reveal-pending { opacity: 0; }
+/* With animations off, cards waiting to fade in are simply shown. */
+.app[data-reduce-motion] .reveal-pending { opacity: 1; }

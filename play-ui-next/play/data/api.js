@@ -266,3 +266,28 @@ export function viewHistories({ force = false, onUpdate } = {}) {
 export function invalidateActivity() {
   return Promise.all([kv.invalidate('reading'), kv.invalidate('history')]);
 }
+
+/* ------------------------------------------------------------------ genres */
+
+/**
+ * Genre names for the given ids, grouped like DLsite Play's genre filter:
+ * { genres: Map<id, { id, category_id, sort, name }>, categories: [{ id, sort, name }] }.
+ * Known genres are kept in the cache; only ids not seen before are requested.
+ */
+export async function genres(ids) {
+  const cached = (await kv.peek('genres:v1'))?.value ?? { genres: [], categories: [] };
+  const known = new Set(cached.genres.map(genre => genre.id));
+  const missing = [...new Set(ids)].filter(id => !known.has(id));
+  let value = cached;
+  if (missing.length && navigator.onLine) {
+    const genres = [...cached.genres], categories = new Map(cached.categories.map(item => [item.id, item]));
+    for (const batch of chunk(missing, 300)) {
+      const data = await api('/api/v3/genres', { method: 'POST', body: { genre_ids: batch } });
+      genres.push(...(data?.genres ?? []));
+      for (const item of data?.categories ?? []) categories.set(item.id, item);
+    }
+    value = { genres, categories: [...categories.values()] };
+    await kv.put('genres:v1', value);
+  }
+  return { genres: new Map(value.genres.map(genre => [genre.id, genre])), categories: value.categories.slice().sort((a, b) => a.sort - b.sort) };
+}

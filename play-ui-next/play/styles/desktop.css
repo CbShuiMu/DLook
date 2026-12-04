@@ -163,6 +163,8 @@
 .app[data-mode="desktop"] .np-meta { width: min(100%, 520px); align-self: center; }
 .app[data-mode="desktop"] .full[data-video] .np-body { grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); }
 .app[data-mode="desktop"] .full[data-video] .full-art { width: min(100cqw, calc((100vh - 360px) * var(--ratio))); }
+/* Captions under a video take their room from the video's height, not from the title below. */
+.app[data-mode="desktop"] .full[data-video][data-captions] .full-art { width: min(100cqw, calc((100vh - 360px - var(--caption-room) - 18px) * var(--ratio))); }
 .app[data-mode="desktop"] .full :is(.seek, .transport, .full-tools) { display: none; }
 .app[data-mode="desktop"] .np-right { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
 .np-side-head { display: flex; align-items: center; gap: 6px; }

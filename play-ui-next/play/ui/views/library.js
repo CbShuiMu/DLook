@@ -2,7 +2,7 @@
 // "continue" shelf. Data comes from the shared cache; filtering happens locally.
 import { h, clear, debounce, scrollWithin } from '../../core/dom.js';
 import { icon } from '../../core/icons.js';
-import { t } from '../../core/i18n.js';
+import { t, localized } from '../../core/i18n.js';
 import * as prefs from '../../core/prefs.js';
 import * as kit from '../kit.js';
 import { page } from '../page.js';
@@ -65,6 +65,34 @@ export async function create(app, route) {
   }
 
   const sortButton = kit.iconButton('sort', t('sort'), (e, button) => openSort(button), { tone: 'soft' });
+  // One tap switches grid ⇄ list; the icon shows the current layout.
+  const layoutButton = kit.iconButton('grid', t('layout'), () => {
+    prefs.set('libraryLayout', prefs.get('libraryLayout') === 'list' ? 'grid' : 'list');
+    paintLayoutButton();
+    render();
+  }, { tone: 'soft', className: 'layout-toggle' });
+  function paintLayoutButton() {
+    const list = prefs.get('libraryLayout') === 'list';
+    clear(layoutButton, icon(list ? 'list' : 'grid'));
+    const label = `${t('layout')} · ${t(list ? 'layoutList' : 'layoutGrid')}`;
+    layoutButton.setAttribute('aria-label', label);
+    layoutButton.title = label;
+  }
+  paintLayoutButton();
+  // Genre filter (DLsite Play's 「分类」): works must carry every selected genre, or any of them.
+  let selectedGenres = new Set(), genreMode = 'all';
+  const filterBadge = h('span', { class: 'filter-badge', 'aria-hidden': 'true' });
+  const filterButton = kit.iconButton('filter', t('genreFilter'), () => openGenres(), { tone: 'soft', className: 'filter-toggle' });
+  filterButton.append(filterBadge);
+  function paintFilterButton() {
+    filterBadge.textContent = selectedGenres.size ? String(selectedGenres.size) : '';
+    filterButton.toggleAttribute('data-active', selectedGenres.size > 0);
+  }
+  const matchesGenres = (work, ids = selectedGenres, mode = genreMode) => {
+    if (!ids.size) return true;
+    const own = work.genres ?? [];
+    return mode === 'all' ? [...ids].every(id => own.includes(id)) : own.some(id => ids.has(id));
+  };
   const moreButton = kit.iconButton('more', t('more'), (e, button) => openMore(button), { tone: 'soft' });
   const searchToggle = kit.iconButton('search', t('search'), () => { toolbar.toggleAttribute('data-search', !toolbar.hasAttribute('data-search')); if (toolbar.hasAttribute('data-search')) searchInput.focus(); }, { className: 'search-toggle', tone: 'soft' });
   const syncLine = h('div', { class: 'sync-line', role: 'status', hidden: true }, kit.spinner('sm'), h('span'));
@@ -76,6 +104,8 @@ export async function create(app, route) {
   function applyView() {
     chips.hidden = view !== 'works';
     sortButton.hidden = view !== 'works';
+    layoutButton.hidden = view !== 'works';
+    filterButton.hidden = view !== 'works';
     toolbar.toggleAttribute('data-people', view !== 'works' && !isPerson);
   }
 
@@ -83,7 +113,7 @@ export async function create(app, route) {
   const scaffold = page(app, {
     title: titleText,
     back: isPerson || isHidden ? (params.view === 'voices' ? '/library/voice' : params.view === 'circles' ? '/library/author' : '/') : undefined,
-    actions: [searchToggle, sortButton, moreButton],
+    actions: [searchToggle, layoutButton, filterButton, sortButton, moreButton],
     toolbar,
     className: 'library',
   });
@@ -98,10 +128,6 @@ export async function create(app, route) {
     kit.menu(anchor, [
       { section: t('sort') },
       ...SORTS.map(sort => ({ label: t(SORT_LABELS[sort]), checked: prefs.get('librarySort') === sort, onSelect: () => { prefs.set('librarySort', sort); render(); } })),
-      'separator',
-      { section: t('layout') },
-      { label: t('layoutGrid'), icon: 'grid', checked: prefs.get('libraryLayout') === 'grid', onSelect: () => { prefs.set('libraryLayout', 'grid'); render(); } },
-      { label: t('layoutList'), icon: 'list', checked: prefs.get('libraryLayout') === 'list', onSelect: () => { prefs.set('libraryLayout', 'list'); render(); } },
     ], { title: t('sort') });
   }
   function openMore(anchor) {
@@ -114,6 +140,53 @@ export async function create(app, route) {
       { label: t('comfortable'), checked: prefs.get('libraryDensity') === 'comfortable', onSelect: () => { prefs.set('libraryDensity', 'comfortable'); applyDensity(); } },
       { label: t('compact'), checked: prefs.get('libraryDensity') === 'compact', onSelect: () => { prefs.set('libraryDensity', 'compact'); applyDensity(); } },
     ], { title: t('more') });
+  }
+  async function openGenres() {
+    const works = visibleWorks() ?? [];
+    const category = prefs.get('libraryCategory');
+    const base = works.filter(work => category === 'all' || isPerson || categoryOf(work) === category);
+    const draft = new Set(selectedGenres);
+    let mode = genreMode;
+    const confirm = h('button', { type: 'button', class: 'genre-confirm', onclick: () => {
+      selectedGenres = draft; genreMode = mode; paintFilterButton(); render(); panel.close(true);
+    } });
+    const reset = h('button', { type: 'button', class: 'genre-reset', text: t('reset'), onclick: () => { draft.clear(); paint(); } });
+    const modeSwitch = kit.segmented([{ value: 'all', label: t('genreAll') }, { value: 'any', label: t('genreAny') }], mode,
+      value => { mode = value; paint(); }, { className: 'genre-mode', label: t('genreFilter') });
+    const panel = kit.sheet({ title: t('genreFilter'), className: 'genre-sheet' });
+    const list = h('div', { class: 'genre-list' }, kit.spinner());
+    panel.body.append(modeSwitch, list);
+    panel.panel.append(h('footer', { class: 'genre-foot' }, reset, confirm));
+    const chips = [];
+    function paint() {
+      const count = base.filter(work => matchesGenres(work, draft, mode)).length;
+      confirm.textContent = t('genreApply', count);
+      confirm.disabled = draft.size > 0 && !count;
+      reset.disabled = !draft.size;
+      for (const chip of chips) chip.setAttribute('aria-pressed', String(draft.has(Number(chip.dataset.id))));
+    }
+    paint();
+    const tally = new Map();
+    for (const work of base) for (const id of work.genres ?? []) tally.set(id, (tally.get(id) ?? 0) + 1);
+    try {
+      const { genres, categories } = await api.genres([...tally.keys(), ...selectedGenres]);
+      const groups = categories.map(item => ({ item, genres: [...genres.values()]
+        .filter(genre => genre.category_id === item.id && (tally.has(genre.id) || draft.has(genre.id)))
+        .sort((a, b) => a.sort - b.sort) })).filter(group => group.genres.length);
+      if (!groups.length) { clear(list, kit.emptyState('filter', t('genreEmpty'))); return; }
+      clear(list, groups.map(({ item, genres: members }) => h('section', { class: 'genre-group' },
+        h('h3', { text: localized(item.name) }),
+        h('div', { class: 'genre-chips' }, members.map(genre => {
+          const chip = h('button', { type: 'button', class: 'genre-chip', dataset: { id: genre.id }, 'aria-pressed': 'false',
+            onclick: () => { draft.has(genre.id) ? draft.delete(genre.id) : draft.add(genre.id); paint(); } },
+          h('span', { text: localized(genre.name) }), h('span', { class: 'chip-count', text: String(tally.get(genre.id) ?? 0) }));
+          chips.push(chip);
+          return chip;
+        })))));
+      paint();
+    } catch {
+      clear(list, kit.errorState(t('genreFailed'), () => { panel.close(null); openGenres(); }));
+    }
   }
   async function syncNow() {
     app.native.activate('sync').catch(() => {});
@@ -202,6 +275,7 @@ export async function create(app, route) {
       }
       let list = category === 'all' || isPerson ? works : works.filter(work => categoryOf(work) === category);
       if (query) list = list.filter(work => searchText(work).includes(query));
+      if (selectedGenres.size) list = list.filter(work => matchesGenres(work));
       pending = sorted(list);
       const layout = prefs.get('libraryLayout');
       renderMode = `works-${layout}`;
@@ -217,7 +291,7 @@ export async function create(app, route) {
       clear(results, container);
       rendered = 0;
       if (!pending.length) {
-        clear(results, query || category !== 'all'
+        clear(results, query || category !== 'all' || selectedGenres.size
           ? kit.emptyState('search', t('noResults'))
           : isHidden ? kit.emptyState('eyeOff', t('hidden'))
             : library().failed ? kit.errorState(t('syncFailed'), () => state.loadLibrary({ force: true }).then(render, render))
@@ -253,7 +327,7 @@ export async function create(app, route) {
   /* ---------------- continue shelf */
   const extra = new Map(), requested = new Set();
   function renderShelf() {
-    const show = view === 'works' && !isPerson && !isHidden && !query && prefs.get('libraryCategory') === 'all';
+    const show = view === 'works' && !isPerson && !isHidden && !query && !selectedGenres.size && prefs.get('libraryCategory') === 'all';
     const activity = state.get('activity');
     const history = state.get('history') ?? [];
     const library = state.get('library');

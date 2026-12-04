@@ -682,7 +682,11 @@ export function createPlayer(app, root) {
     for (const image of images) {
       image.onload = () => {
         image.hidden = false;
-        if (image.naturalWidth) fullArt.style.setProperty('--ratio', String(image.naturalWidth / image.naturalHeight));
+        if (image.naturalWidth) {
+          coverRatio = image.naturalWidth / image.naturalHeight;
+          // A playing video keeps its own proportions.
+          if (!fullArt.hasAttribute('data-frame')) fullArt.style.setProperty('--ratio', String(coverRatio));
+        }
       };
       image.src = url;
     }
@@ -716,8 +720,17 @@ export function createPlayer(app, root) {
   for (const name of ['timeupdate', 'seeking', 'durationchange', 'play', 'pause', 'ended', 'emptied', 'ratechange']) media.addEventListener(name, update);
   // The card keeps the cover's size (same as the work page); a video is fitted inside it and the
   // spare space shows a blurred copy of the cover.
-  media.addEventListener('loadeddata', () => fullArt.toggleAttribute('data-frame', media.videoWidth > 0));
-  media.addEventListener('emptied', () => fullArt.removeAttribute('data-frame'));
+  // Video: the card takes the video's own proportions so the whole picture shows (no cropping).
+  let coverRatio = 4 / 3;
+  const fitVideo = () => {
+    const framed = media.videoWidth > 0 && media.videoHeight > 0;
+    fullArt.toggleAttribute('data-frame', framed);
+    fullArt.style.setProperty('--ratio', String(framed ? media.videoWidth / media.videoHeight : coverRatio));
+  };
+  media.addEventListener('loadedmetadata', fitVideo);
+  media.addEventListener('loadeddata', fitVideo);
+  media.addEventListener('resize', fitVideo);
+  media.addEventListener('emptied', () => { fullArt.removeAttribute('data-frame'); fullArt.style.setProperty('--ratio', String(coverRatio)); });
   media.addEventListener('click', () => toggle());
   media.addEventListener('dblclick', () => {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
