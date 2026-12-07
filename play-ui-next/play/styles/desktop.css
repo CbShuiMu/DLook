@@ -175,6 +175,37 @@
 .app[data-mode="desktop"] .np-work { justify-self: start; }
 .app[data-mode="desktop"] .np-head .np-head-text { visibility: hidden; }
 .app[data-mode="desktop"][data-player-open] .dock-expand { color: var(--accent); background: var(--accent-soft); }
+/* Wide split (player.js arrange()): cover + title + scrolling queue on the left, and the whole
+   right column for lyrics-style captions. The cover keeps its usual size; it no longer shrinks
+   to make room for captions under it. */
+.app[data-mode="desktop"] .full[data-split] .np-body { grid-template-columns: minmax(340px, 40%) minmax(0, 1fr); gap: 56px; padding: 0 48px 24px; }
+.app[data-mode="desktop"] .full[data-split][data-video] .np-body { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+.app[data-mode="desktop"] .full[data-split] .np-left { justify-content: flex-start; gap: 14px; }
+.app[data-mode="desktop"] .full[data-split] .np-stage { align-items: center; }
+.app[data-mode="desktop"] .full[data-split][data-captions] .full-art { width: min(100cqw, 520px, calc((100vh - 360px) * var(--ratio))); }
+.app[data-mode="desktop"] .full[data-split][data-video][data-captions] .full-art { width: min(100cqw, calc((100vh - 360px) * var(--ratio))); }
+.app[data-mode="desktop"] .full[data-split] .np-meta { width: min(100%, 520px); }
+.app[data-mode="desktop"] .full[data-split] .np-meta .np-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app[data-mode="desktop"] .full[data-split] .np-queue { flex: 1; min-height: 120px; width: min(100%, 520px); align-self: center; display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: .5px solid var(--separator); }
+.app[data-mode="desktop"] .full[data-split] .np-side-head h3 { font-size: 16px; }
+.app[data-mode="desktop"] .full[data-split] .np-side { -webkit-mask: linear-gradient(#000 88%, transparent); mask: linear-gradient(#000 88%, transparent); padding-bottom: 24px; border-radius: 0; }
+.app[data-mode="desktop"] .full[data-split] .queue-item { min-height: 44px; }
+.app[data-mode="desktop"] .full[data-split] .queue-name strong { font-size: 14px; }
+/* Captions off: one centred column. */
+.app[data-mode="desktop"] .full[data-split]:not([data-captions]) .np-body { grid-template-columns: minmax(0, 560px); justify-content: center; }
+.app[data-mode="desktop"] .full[data-split]:not([data-captions]) .np-right { display: none; }
+/* Lyrics: every line stays listed, the current one bright and centred. */
+.app[data-mode="desktop"] .full[data-split] .np-right { justify-content: stretch; }
+.app[data-mode="desktop"] .full[data-split] .captions-pane { flex: 1; width: 100%; height: auto; min-height: 0; --caption-room: 100%;
+  -webkit-mask: linear-gradient(transparent, #000 14%, #000 82%, transparent); mask: linear-gradient(transparent, #000 14%, #000 82%, transparent); }
+.app[data-mode="desktop"] .full[data-split] .captions-out::before,
+.app[data-mode="desktop"] .full[data-split] .captions-out::after { height: 45vh; }
+.app[data-mode="desktop"] .full[data-split] .cue { font-size: clamp(24px, 2.3vw, 34px); visibility: visible; opacity: .26; }
+.app[data-mode="desktop"] .full[data-split] .cue + .cue { margin-top: .7em; }
+.app[data-mode="desktop"] .full[data-split] .cue:is([data-offset="-1"], [data-offset="0"], [data-offset="1"]) { opacity: var(--cue-opacity, .4); }
+.app[data-mode="desktop"] .full[data-split] .cue:hover:not([aria-current="true"]) { opacity: .6; }
+.app[data-mode="desktop"] .full[data-split] .captions-pane[data-mode="single"] .cue:not([aria-current="true"]) { visibility: hidden; opacity: 0; }
+
 @media (max-width: 1100px) {
   .app[data-mode="desktop"] .np-body { grid-template-columns: 1fr; }
   .app[data-mode="desktop"] .np-right { display: none; }

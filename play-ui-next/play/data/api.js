@@ -80,7 +80,17 @@ export function syncLibrary({ full = false, onProgress } = {}) {
 // video works without any are looked up there once and remembered across accounts.
 const STORE_VOICES = 'store-voices:v1';
 const RECHECK = 14 * 24 * 3600e3;
+// New releases (community translations especially) are often credited only days after
+// they go on sale, so an empty answer for a recent work is retried much sooner.
+const RECENT = 60 * 24 * 3600e3;
+const RECHECK_RECENT = 6 * 3600e3;
 let voiceLookup;
+let voiceQueued = null;
+
+const recheckAfter = (work, now) => {
+  const since = Math.min(...[work.released, work.purchased].filter(Number.isFinite).map(at => now - at));
+  return Number.isFinite(since) && since < RECENT ? RECHECK_RECENT : RECHECK;
+};
 
 const voiced = work => !work.workno.startsWith('BJ') && !work.voices?.length &&
   (['SOU', 'MOV', 'VCM'].includes(work.type) || ['sound', 'video'].includes(work.app));
@@ -114,10 +124,19 @@ export async function storeVoices() {
 
 /** Looks up voice actors for audio/video works that have none, then returns `storeVoices()`. */
 export function lookupStoreVoices(works) {
-  voiceLookup ??= (async () => {
+  // A lookup already running was started with an older list (e.g. the cached library
+  // before the network refresh): run once more afterwards with the latest works.
+  if (voiceLookup) {
+    const pending = !voiceQueued;
+    voiceQueued = works;
+    if (!pending) return voiceLookup;
+    const rerun = () => { const next = voiceQueued; voiceQueued = null; return lookupStoreVoices(next); };
+    return voiceLookup.then(rerun, rerun);
+  }
+  voiceLookup = (async () => {
     const cached = { ...((await kv.peek(STORE_VOICES))?.value ?? {}) };
     const now = Date.now();
-    const missing = works.filter(work => voiced(work) && !cached[work.workno]?.names?.length && !(now - (cached[work.workno]?.checked ?? 0) < RECHECK));
+    const missing = works.filter(work => voiced(work) && !cached[work.workno]?.names?.length && !(now - (cached[work.workno]?.checked ?? 0) < recheckAfter(work, now)));
     if (missing.length) {
       await pool(missing, 2, async work => {
         try {

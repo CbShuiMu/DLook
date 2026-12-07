@@ -263,6 +263,13 @@
 .queue-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 6px 12px; border-radius: 12px; text-align: start; transition: background-color var(--fast) ease; }
 .queue-item:hover { background: var(--fill); }
 .queue-item[aria-current="true"] { background: var(--accent-soft); color: var(--accent); }
+.queue-item[data-played]:not(:hover) .queue-name { opacity: .55; }
+/* Queue scrollers: a slim rounded thumb on a clear track, like the page scroller. */
+.np-side, .queue-sheet .sheet-body { scrollbar-width: thin; scrollbar-color: var(--fill-3) transparent; }
+:is(.np-side, .queue-sheet .sheet-body)::-webkit-scrollbar { width: 10px; }
+:is(.np-side, .queue-sheet .sheet-body)::-webkit-scrollbar-track { background: transparent; }
+:is(.np-side, .queue-sheet .sheet-body)::-webkit-scrollbar-thumb { background: var(--fill-3); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
+:is(.np-side, .queue-sheet .sheet-body)::-webkit-scrollbar-thumb:hover { background-color: var(--label-3); }
 .queue-eq { width: 18px; visibility: hidden; color: var(--accent); }
 .queue-item[aria-current="true"] .queue-eq { visibility: visible; }
 .player-root:not([data-playing]) .queue-eq i { animation-play-state: paused; }

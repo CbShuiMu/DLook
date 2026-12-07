@@ -93,7 +93,7 @@ export function createPlayer(app, root) {
   const status = h('p', { class: 'np-status', role: 'status' });
   const fullSeek = seekBar('full-seek');
   const fullTransport = transportRow('full');
-  // Desktop right column: the queue, always visible (captions stay under the cover).
+  // Wide desktop (see arrange()): cover, title and the queue on the left, captions fill the right.
   const sideShuffle = kit.iconButton('shuffle', t('shuffle'), () => setShuffle(!shuffle), { size: 'sm', pressed: false, className: 'tp-shuffle' });
   const sideRepeat = kit.iconButton('repeat', t('repeat'), () => cycleRepeat(), { size: 'sm', pressed: false, className: 'tp-repeat' });
   const sideHead = h('div', { class: 'np-side-head' }, h('h3', { text: t('upNext') }), sideShuffle, sideRepeat);
@@ -104,8 +104,11 @@ export function createPlayer(app, root) {
     h('div', { class: 'np-head-text' }, h('small', { text: t('nowPlaying') })),
     kit.iconButton('more', t('more'), (e, b) => moreMenu(b), { className: 'np-more', tone: 'soft' }));
   const meta = h('div', { class: 'np-meta' }, fullTitle, fullWork, status);
-  const left = h('div', { class: 'np-left' }, h('div', { class: 'np-stage' }, fullArt, captionsPane), meta, fullSeek.node, fullTransport.node, fullTools);
-  const right = h('div', { class: 'np-right' }, sideHead, h('div', { class: 'np-side' }));
+  const stage = h('div', { class: 'np-stage' }, fullArt, captionsPane);
+  const left = h('div', { class: 'np-left' }, stage, meta, fullSeek.node, fullTransport.node, fullTools);
+  const side = h('div', { class: 'np-side' });
+  const queueBox = h('div', { class: 'np-queue' }, sideHead, side);
+  const right = h('div', { class: 'np-right' }, queueBox);
   const backdrop = h('div', { class: 'np-backdrop', 'aria-hidden': 'true' });
   const full = h('section', { class: 'full', hidden: true, role: 'dialog', 'aria-label': t('nowPlaying') }, backdrop, grabber, head, h('div', { class: 'np-body' }, left, right));
   root.append(mini, full);
@@ -325,10 +328,11 @@ export function createPlayer(app, root) {
   function queueList(onPick) {
     const list = h('ol', { class: 'queue-list' });
     if (!selection) return list;
+    // The whole queue in play order: tracks already played stay listed (dimmed) above the
+    // current one, so an earlier track is one click away instead of needing "previous".
     const position = order.indexOf(selection.index);
-    const upcoming = [...order.slice(position), ...(repeat === 'all' ? order.slice(0, position) : [])];
     let lastWork;
-    for (const index of upcoming) {
+    for (const [at, index] of order.entries()) {
       const item = selection.queue[index];
       const title = localized(item.work.name) || item.work.title || item.work.workno;
       if (item.work.workno !== lastWork && selection.queue.some(entry => entry.work.workno !== item.work.workno)) {
@@ -337,6 +341,7 @@ export function createPlayer(app, root) {
       lastWork = item.work.workno;
       const row = h('li', { class: 'queue-row' }, h('button', {
         type: 'button', class: 'queue-item', 'aria-current': index === selection.index ? 'true' : undefined,
+        'data-played': at < position ? '' : undefined,
         onclick: () => { play(selection.queue, index, { resume: true }); onPick?.(); },
       },
       h('span', { class: 'queue-eq', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')),
@@ -358,7 +363,6 @@ export function createPlayer(app, root) {
   /** Re-renders the desktop queue column (only while it is visible). */
   function refreshQueue(scroll = false) {
     if (!expanded || app.mode() !== 'desktop') return;
-    const side = right.querySelector('.np-side');
     clear(side, queueList());
     if (scroll) requestAnimationFrame(() => scrollWithin(side, side.querySelector('[aria-current="true"]')));
   }
@@ -460,7 +464,7 @@ export function createPlayer(app, root) {
     // 1. The card itself spreads out (or folds back) via clip-path.
     morph.push(full.animate([{ clipPath: open ? cardClip : fullClip }, { clipPath: open ? fullClip : cardClip }], { duration, easing, fill: 'both' }));
     // 2. Everything but the cover fades in once the card has opened up (and out first when closing).
-    for (const node of full.querySelectorAll('.np-head, .np-meta, .seek, .transport, .full-tools, .np-right, .captions-pane, .np-grabber')) {
+    for (const node of full.querySelectorAll('.np-head, .np-meta, .seek, .transport, .full-tools, .np-right, .np-queue, .captions-pane, .np-grabber')) {
       morph.push(node.animate(open
         ? [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }]
         : [{ opacity: 1 }, { opacity: 0 }],
@@ -799,7 +803,22 @@ export function createPlayer(app, root) {
     app.go(`/work/${workno}`);
   }
 
-  app.on('mode', () => { if (expanded) { layoutCaptions(); refreshQueue(true); } });
+  /**
+   * Wide desktop windows split the player: cover, title and a scrolling queue on the left,
+   * the whole right column for captions. Narrower windows and phones keep the captions
+   * under the cover (and the queue in its sheet).
+   */
+  const wide = matchMedia('(min-width: 1101px)');
+  function arrange() {
+    const split = app.mode() === 'desktop' && wide.matches;
+    if (full.hasAttribute('data-split') === split && captionsPane.parentNode) return;
+    full.toggleAttribute('data-split', split);
+    if (split) { right.replaceChildren(captionsPane); left.append(queueBox); }
+    else { stage.append(captionsPane); right.replaceChildren(queueBox); }
+  }
+  arrange();
+  wide.addEventListener('change', () => { arrange(); if (expanded) { layoutCaptions(); refreshQueue(true); } });
+  app.on('mode', () => { arrange(); if (expanded) { layoutCaptions(); refreshQueue(true); } });
   app.on('route', () => { if (expanded) setExpanded(false); });
 
   /* ================================================================ public */
