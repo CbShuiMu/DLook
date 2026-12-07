@@ -141,7 +141,7 @@
 .app[data-mode="mobile"] .np-meta .np-title { font-size: 20px; }
 .app[data-mode="mobile"] .np-work { justify-self: start; }
 .app[data-mode="mobile"] .full .transport { justify-content: space-between; }
-.app[data-mode="mobile"] .transport.tp-full :is(.tp-shuffle, .tp-repeat) { display: none; }
+.app[data-mode="mobile"] .transport.tp-full :is(.tp-mode, .tp-rate) { display: none; }
 .app[data-mode="mobile"] .full .transport .tp-play { --size: 72px; }
 .app[data-mode="mobile"] .full-tools { justify-content: space-between; padding: 0 4px; }
 .app[data-mode="mobile"] .full-tools .ib { --size: 42px; }

@@ -12,7 +12,11 @@ import * as progress from '../data/progress.js';
 import * as covers from '../data/covers.js';
 import * as userCaptions from '../data/user-captions.js';
 import { timeline } from './captions.js';
+import { createFloatCaptions } from './float-captions.js';
 
+const PLAY_MODES = ['off', 'all', 'one', 'shuffle'];
+const MODE_ICONS = { off: 'playOrder', all: 'repeat', one: 'repeatOne', shuffle: 'shuffle' };
+const MODE_LABELS = { off: 'playOrder', all: 'repeatAll', one: 'repeatOne', shuffle: 'shuffle' };
 const RATES = [0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 const SLEEP = [5, 10, 15, 30, 45, 60, 90];
 
@@ -55,6 +59,15 @@ export function createPlayer(app, root) {
   let cues = [], coverUrl = null, coverKey = null, expanded = false;
   let sleepDeadline = 0, sleepEnd = false, sleepTimer;
 
+  // Floating captions (Document PiP / canvas PiP / Safari WebVTT): see float-captions.js.
+  const floating = createFloatCaptions({
+    media, frame: app.frame,
+    cues: () => cues,
+    info: () => ({ title: miniTitle?.textContent, work: miniSub?.textContent, cover: coverUrl }),
+    actions: { toggle: () => toggle(), step: direction => step(direction), seek: time => seek(time) },
+    onState: active => { for (const button of root.querySelectorAll('.tb-float')) button.setAttribute('aria-pressed', String(active)); },
+  });
+
   /* ================================================================ UI */
   const art = () => h('div', { class: 'art' }, h('div', { class: 'art-fallback' }, icon('headphones')), h('img', { alt: '', class: 'art-img', hidden: true }));
 
@@ -71,7 +84,7 @@ export function createPlayer(app, root) {
   const dockSeek = seekBar('dock-seek');
   const dockTransport = transportRow('dock');
   const dockTools = h('div', { class: 'dock-tools' },
-    rateButton(), captionsButton(), sleepButton(), queueButton(), volumeControl(),
+    captionsButton(), floatButton(), sleepButton(), queueButton(), volumeControl(),
     kit.iconButton('expand', t('expand'), () => setExpanded(!expanded), { className: 'dock-expand' }));
   const dockCenter = h('div', { class: 'dock-center' }, dockTransport.node, dockSeek.node);
   const mini = h('div', { class: 'mini glass', hidden: true, role: 'region', 'aria-label': t('nowPlaying') },
@@ -97,7 +110,7 @@ export function createPlayer(app, root) {
   const sideShuffle = kit.iconButton('shuffle', t('shuffle'), () => setShuffle(!shuffle), { size: 'sm', pressed: false, className: 'tp-shuffle' });
   const sideRepeat = kit.iconButton('repeat', t('repeat'), () => cycleRepeat(), { size: 'sm', pressed: false, className: 'tp-repeat' });
   const sideHead = h('div', { class: 'np-side-head' }, h('h3', { text: t('upNext') }), sideShuffle, sideRepeat);
-  const fullTools = h('div', { class: 'full-tools' }, rateButton(), captionsButton(), sleepButton(), queueButton(), pipButton(), moreButton());
+  const fullTools = h('div', { class: 'full-tools' }, rateButton(), captionsButton(), floatButton(), sleepButton(), queueButton(), pipButton(), moreButton());
   const grabber = h('div', { class: 'np-grabber' }, h('span', { class: 'grabber' }));
   const head = h('header', { class: 'np-head' },
     kit.iconButton('down', t('minimize'), () => setExpanded(false), { className: 'np-collapse', tone: 'soft' }),
@@ -156,19 +169,41 @@ export function createPlayer(app, root) {
   function transportRow(kind) {
     const play = kit.iconButton('playFill', t('play'), () => toggle(), { className: 'tp-play', size: kind === 'full' ? 'xl' : 'lg' });
     const node = h('div', { class: `transport tp-${kind}` },
-      kit.iconButton('shuffle', t('shuffle'), () => setShuffle(!shuffle), { className: 'tp-shuffle', pressed: false, size: 'sm' }),
+      modeButton(),
       kit.iconButton('back15', `${t('back15')} ${prefs.get('skipBack')}s`, () => seek(media.currentTime - prefs.get('skipBack')), { className: 'tp-back' }),
       kit.iconButton('previousFill', t('previous'), () => step(-1), { className: 'tp-prev' }),
       play,
       kit.iconButton('nextFill', t('next'), () => step(1), { className: 'tp-next' }),
       kit.iconButton('fwd30', `${t('fwd30')} ${prefs.get('skipForward')}s`, () => seek(media.currentTime + prefs.get('skipForward')), { className: 'tp-fwd' }),
-      kit.iconButton('repeat', t('repeat'), () => cycleRepeat(), { className: 'tp-repeat', pressed: false, size: 'sm' }));
+      rateButton('tp-rate'));
     return { node, play };
   }
 
-  function rateButton() {
-    const button = h('button', { type: 'button', class: 'ib rate', 'aria-label': t('speed'), title: t('speed'), onclick: () => rateMenu(button) }, h('span', { class: 'rate-text', text: '1×' }));
+  function rateButton(extra = '') {
+    const button = h('button', { type: 'button', class: `ib rate ${extra}`.trim(), 'aria-label': t('speed'), title: t('speed'), onclick: () => rateMenu(button) }, h('span', { class: 'rate-text', text: '1×' }));
     return button;
+  }
+  // One button for the play order: in order → repeat all → repeat one → shuffle → in order.
+  function playMode() { return shuffle ? 'shuffle' : repeat; }
+  function modeButton() {
+    const button = kit.iconButton('playOrder', t('playOrder'), () => cyclePlayMode(), { className: 'tp-mode', size: 'sm', pressed: false });
+    paintModeButton(button);
+    return button;
+  }
+  function paintModeButton(button) {
+    const mode = playMode();
+    button.dataset.mode = mode;
+    button.setAttribute('aria-pressed', String(mode !== 'off'));
+    button.title = t(MODE_LABELS[mode]);
+    button.setAttribute('aria-label', `${t('playMode')} · ${button.title}`);
+    clear(button, icon(MODE_ICONS[mode]));
+  }
+  function paintModeButtons() { for (const button of app.shadow.querySelectorAll('.tp-mode')) paintModeButton(button); }
+  function cyclePlayMode() {
+    const next = PLAY_MODES[(PLAY_MODES.indexOf(playMode()) + 1) % PLAY_MODES.length];
+    if (next === 'shuffle') { setRepeat('off'); setShuffle(true); }
+    else { if (shuffle) setShuffle(false); setRepeat(next); }
+    kit.toast(t(MODE_LABELS[next]), { icon: MODE_ICONS[next], duration: 1400 });
   }
   function captionsButton() {
     const button = kit.iconButton('captions', t('captions'), () => cycleCaptions(), { className: 'tb-captions' });
@@ -197,6 +232,20 @@ export function createPlayer(app, root) {
       if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
       else media.requestPictureInPicture?.().catch(() => {});
     }, { className: 'tb-pip' });
+  }
+  function floatButton() {
+    const button = kit.iconButton('floatCaptions', t('floatCaptions'), () => toggleFloating(), { className: 'tb-float', pressed: false });
+    button.hidden = !floating.mode;
+    return button;
+  }
+  function toggleFloating() {
+    if (!floating.mode) { kit.toast(t('floatUnsupported'), { icon: 'warning' }); return; }
+    const opening = !floating.active();
+    floating.toggle().then(() => {
+      if (opening && floating.mode === 'vtt') kit.toast(t('floatSafariHint'), { icon: 'captions', duration: 2600 });
+    }).catch(error => {
+      if (error?.name !== 'AbortError') kit.toast(t('floatFailed'), { icon: 'warning' });
+    });
   }
   function moreButton() {
     return kit.iconButton('more', t('more'), (e, b) => moreMenu(b), { className: 'tb-more' });
@@ -282,6 +331,7 @@ export function createPlayer(app, root) {
       { label: t(repeat === 'off' ? 'repeatOff' : repeat === 'all' ? 'repeatAll' : 'repeatOne'), icon: repeat === 'one' ? 'repeatOne' : 'repeat', onSelect: () => cycleRepeat() },
       'separator',
       ...captionMenuItems(item),
+      floating.mode ? { label: t('floatCaptions'), icon: 'floatCaptions', checked: floating.active(), onSelect: () => toggleFloating() } : null,
       'separator',
       { label: localized(item.work.name) || item.work.title, hint: t('details'), icon: 'library', onSelect: () => openWork() },
       selection?.returnHref ? { label: t('fromQueue'), icon: 'back', onSelect: () => { setExpanded(false); app.go(selection.returnHref); } } : null,
@@ -322,6 +372,7 @@ export function createPlayer(app, root) {
     if (currentItem() !== item) return;
     cues = userRecord ? userCaptions.shifted(userRecord) : officialCues;
     layoutCaptions();
+    floating.refresh();
   });
 
   /* ---------------------------------------------------------------- queue */
@@ -519,16 +570,19 @@ export function createPlayer(app, root) {
     shuffle = value;
     if (selection) setOrder(selection.queue.length, selection.index);
     for (const button of app.shadow.querySelectorAll('.tp-shuffle')) button.setAttribute('aria-pressed', String(shuffle));
+    paintModeButtons();
     refreshQueue();
   }
-  function cycleRepeat() {
-    repeat = { off: 'all', all: 'one', one: 'off' }[repeat];
+  function cycleRepeat() { setRepeat({ off: 'all', all: 'one', one: 'off' }[repeat]); }
+  function setRepeat(value) {
+    repeat = value;
     media.loop = repeat === 'one';
     for (const button of app.shadow.querySelectorAll('.tp-repeat')) {
       button.setAttribute('aria-pressed', String(repeat !== 'off'));
       button.setAttribute('aria-label', t(repeat === 'off' ? 'repeatOff' : repeat === 'all' ? 'repeatAll' : 'repeatOne'));
       clear(button, icon(repeat === 'one' ? 'repeatOne' : 'repeat'));
     }
+    paintModeButtons();
   }
   function setOrder(length, current) {
     order = Array.from({ length }, (_, index) => index);
@@ -657,6 +711,7 @@ export function createPlayer(app, root) {
     app.frame.setAttribute('data-playing', '');
     loadCover(item.work);
     layoutCaptions();
+    floating.refresh();
     refreshQueue(true);
     if ('mediaSession' in navigator) {
       navigator.mediaSession.metadata = new MediaMetadata({
@@ -695,6 +750,7 @@ export function createPlayer(app, root) {
       image.src = url;
     }
     backdrop.style.backgroundImage = `url(${JSON.stringify(url)})`;
+    floating.refresh();
     app.setGlow(url);
     if ('mediaSession' in navigator && navigator.mediaSession.metadata) navigator.mediaSession.metadata.artwork = [{ src: url, sizes: '512x512' }];
   }
@@ -706,6 +762,7 @@ export function createPlayer(app, root) {
     fullSeek.update(time, duration);
     miniProgress.style.transform = `scaleX(${duration ? time / duration : 0})`;
     if (!captionsPane.hidden && expanded) renderCaptions(cues, time);
+    floating.tick();
     const playing = !media.paused && !media.ended;
     if (playing !== root.hasAttribute('data-playing')) {
       root.toggleAttribute('data-playing', playing);
@@ -780,6 +837,7 @@ export function createPlayer(app, root) {
     requestId += 1;
     if (!media.paused) reportProgress();
     report = undefined;
+    floating.close();
     media.pause();
     media.removeAttribute('src');
     media.load();
@@ -847,6 +905,7 @@ export function createPlayer(app, root) {
       }
       shuffle = shuffled;
       for (const button of app.shadow.querySelectorAll('.tp-shuffle')) button.setAttribute('aria-pressed', String(shuffle));
+      paintModeButtons();
       const start = shuffled && !select ? Math.floor(Math.random() * queue.length) : Math.min(Math.max(index, 0), queue.length - 1);
       setOrder(queue.length, start);
       selection = undefined;

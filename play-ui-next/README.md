@@ -88,6 +88,23 @@ python play-ui-next/scripts/build_release.py
 
 通知、帮助、账户页、电子书阅读器、加密页面，都直接显示 DLsite Play 的原生页面。迷你播放器和导航仍然留在最上层，所以没有任何功能因为界面重做而无法使用。
 
+## 悬浮字幕
+
+播放器工具栏和「…」菜单里的「悬浮字幕」按钮会打开一个置顶的小窗，显示当前音轨的字幕（`play/ui/float-captions.js`）。具体方式按浏览器自动选择：
+
+- **电脑上的 Chrome、Edge**：使用 Document Picture-in-Picture。小窗是真正的网页，界面沿用播放器的歌词式字幕：点句子跳转、可以选中文字复制，悬停时出现播放控制和字号调节；颜色跟随主题色和深浅色设置，窗口大小会被记住。
+- **手机（Android Chrome 等），以及只支持视频画中画的浏览器**：把字幕画到 Canvas 上，转成视频流后放进画中画。小窗内的播放、暂停、上一首、下一首按钮通过 Media Session 控制播放。
+- **Safari（Mac、iPhone、iPad）**：和 Canvas 方式一样画出字幕视频，但开始播放时就提前准备好（iOS 只允许在点击的瞬间、对正在播放且可见的视频开启画中画）。默认情况下画中画视频静音，声音仍由原播放器输出；如果打开了下面的 CORS 测试开关，音频会经 Web Audio 接入画中画视频，由画中画视频发声。
+- **Firefox**：不支持网页发起画中画，因此不显示这个按钮。
+
+测试开关（在控制台设置后刷新页面）：
+
+- `localStorage['dlook-float-mode'] = 'document' | 'canvas' | 'safari'`：强制使用某种方式。
+- `localStorage['dlook-float-audio'] = 'muted'`：Safari 方式下不接管音频。
+- `localStorage['dlook-media-cors'] = 'use-credentials' | 'anonymous'`：Safari 方式下以 CORS 方式加载音轨。只有开启它，Web Audio 才会接管音频；如果 CDN 不允许跨域，在线音轨会无法播放。
+
+未在真实设备上验证：Safari 方式在 iPhone、iPad 和 Mac 上能否开启画中画、后台时字幕是否继续更新，以及开启 CORS 后 DLsite CDN 的音轨能否播放。Chrome 测试台已验证预热、点击开启、Web Audio 接管和关闭后恢复声音。
+
 ## 缓存
 
 - `core/kv.js` 提供内存加 IndexedDB（`dlook-next-cache`）两级缓存，读取时先返回缓存，再在后台刷新。媒体库、作品详情（6 小时）、我的列表和播放列表（20 秒）、隐藏作品、阅读进度、观看历史都走这层缓存，所以重复进入同一页面不会重复请求。

@@ -12,10 +12,11 @@ async function init() {
   const site = await activeSiteLanguage();
   DLookLanguage.watch((language, copy, mode) => {
     document.documentElement.lang = language;
-    document.querySelector('label').textContent = copy.language;
+    document.querySelector('label[for=language]').textContent = copy.language;
     select.options[0].textContent = copy.auto;
     select.value = mode;
     offline.textContent = offlineLabels[language] ?? offlineLabels[language.split('-')[0]] ?? offlineLabels.en;
+    playLabel.textContent = playLabels[language] ?? playLabels[language.split('-')[0]] ?? playLabels.en;
     disclosure.textContent = disclosureLabels[language] ?? disclosureLabels[language.split('-')[0]] ?? disclosureLabels.en;
   }, { ...DLookPlatform.language, popupSiteLanguage: site || 'en' });
 }
@@ -33,5 +34,15 @@ const disclosureLabels = {
   th: 'ลิงก์ตะกร้าของ DLook บน DLsite เป็นลิงก์แอฟฟิลิเอต ราคาไม่เปลี่ยนแปลง',
 };
 offline.addEventListener('click', () => { chrome.tabs.create({ url: chrome.runtime.getURL('play/offline.html') }); window.close(); });
+// Lets the user turn off the redesigned DLsite Play UI; open Play tabs reload with the native UI.
+const playEnabled = document.querySelector('#play-enabled');
+const playLabel = document.querySelector('#play-label');
+const playLabels = {
+  'zh-CN': '使用 DLook 的 DLsite Play 界面', zh: '使用 DLook 的 DLsite Play 界面',
+  en: 'Use the DLook interface on DLsite Play', ja: 'DLsite Play で DLook の画面を使う',
+  ko: 'DLsite Play에서 DLook 화면 사용', th: 'ใช้หน้าตา DLook บน DLsite Play',
+};
+chrome.storage.local.get('playEnabled', value => { playEnabled.checked = value?.playEnabled !== false; });
+playEnabled.addEventListener('change', () => chrome.storage.local.set({ playEnabled: playEnabled.checked }));
 select.addEventListener('change', () => chrome.storage.local.set({ languageMode: select.value }));
 init();

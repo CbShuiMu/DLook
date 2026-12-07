@@ -109,7 +109,9 @@
   box-shadow: var(--shadow-1), inset 0 1px 0 rgba(255, 255, 255, .3);
 }
 .transport .tp-play:hover { background: color-mix(in srgb, var(--accent) 12%, var(--glass-strong)); }
-.tp-shuffle, .tp-repeat { color: var(--label-2); }
+.tp-shuffle, .tp-repeat, .tp-mode { color: var(--label-2); }
+.tp-mode[aria-pressed="true"] { color: var(--accent); }
+.transport .tp-rate { min-width: 44px; color: var(--label-2); }
 
 .rate { width: auto; min-width: 40px; padding: 0 8px; font-weight: 700; font-size: 13px; font-variant-numeric: tabular-nums; }
 .rate[data-active] { color: var(--accent); background: var(--accent-soft); }
@@ -206,8 +208,8 @@
 .full-tools { display: flex; justify-content: center; gap: 14px; }
 .full .transport .ib:not(.tp-play) { --size: 52px; }
 .full .transport .ib:not(.tp-play) .i { width: 28px; height: 28px; }
-.full .transport .tp-shuffle, .full .transport .tp-repeat { --size: 40px; }
-.full .transport .tp-shuffle .i, .full .transport .tp-repeat .i { width: 21px; height: 21px; }
+.full .transport :is(.tp-shuffle, .tp-repeat, .tp-mode) { --size: 40px; }
+.full .transport :is(.tp-shuffle, .tp-repeat, .tp-mode) .i { width: 21px; height: 21px; }
 .full .seek-input::-webkit-slider-runnable-track { height: 6px; }
 .full .seek-input::-webkit-slider-thumb { transform: scale(1); width: 16px; height: 16px; margin-top: -5px; }
 

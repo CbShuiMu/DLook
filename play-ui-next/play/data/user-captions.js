@@ -169,6 +169,18 @@ export function onChange(listener) {
 /* ------------------------------------------------------------------ picking */
 
 /**
+ * Safari (macOS, and every browser on iPhone/iPad) maps `accept` extensions to system file
+ * types; ones it has no type for, such as .lrc and .ass, are greyed out and cannot be picked.
+ * There the picker is left unfiltered and the content decides (parse() handles any of them).
+ */
+function greysOutUnknownTypes() {
+  const ua = navigator.userAgent;
+  const ios = /iP(?:hone|ad|od)/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const safari = /Safari\//.test(ua) && !/Chrome|Chromium|Edg\/|OPR\/|Firefox/.test(ua);
+  return ios || safari;
+}
+
+/**
  * Opens the system file picker. Must be called inside a user gesture.
  * Resolves to [{ name, cues }] (files that yielded no cues have an empty array).
  */
@@ -176,7 +188,7 @@ export function pick({ multiple = false } = {}) {
   return new Promise(resolve => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = ACCEPT;
+    if (!greysOutUnknownTypes()) input.accept = ACCEPT;
     input.multiple = multiple;
     input.style.cssText = 'position:fixed;left:-9999px;width:1px;height:1px;opacity:0';
     // iOS Safari only fires "change" for inputs that are in the document.
@@ -188,6 +200,8 @@ export function pick({ multiple = false } = {}) {
       const files = [...(input.files ?? [])];
       input.remove();
       resolve(await Promise.all(files.map(async file => {
+        // The picker may be unfiltered (see above): never read a large non-caption file whole.
+        if (file.size > 5 * 1024 * 1024) return { name: file.name, cues: [] };
         try { return { name: file.name, cues: parse(decode(await file.arrayBuffer()), file.name) }; }
         catch { return { name: file.name, cues: [] }; }
       })));

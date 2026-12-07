@@ -151,6 +151,8 @@ export function timeline(output, { scrollContainer = output, onSeek } = {}) {
   const resize = new ResizeObserver(() => { if (!browsing) follow(active); });
   resize.observe(scrollContainer);
   output.addEventListener('click', event => {
+    // Selecting text to copy it is not a seek.
+    if (String(output.ownerDocument.getSelection?.() ?? '')) return;
     const cue = event.target.closest('.cue');
     if (cue && onSeek) onSeek(Number(cue.dataset.start));
   });

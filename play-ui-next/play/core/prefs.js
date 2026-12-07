@@ -20,6 +20,9 @@ const defaults = {
   captionMode: 'lyrics',     // off | lyrics (previous / current / next, scrollable) | single (current line only)
   hideCaptionFiles: true,    // hide caption files that belong to an audio/video file in the same folder
   textSize: 16,              // text file viewer font size (px)
+  floatMinimal: false,       // floating captions: captions only, controls on hover
+  floatBackdrop: true,       // floating captions: blurred cover behind the captions
+  floatFontSize: 22,         // floating captions (Document PiP) font size (px)
   motion: 'full',            // full | system (follow the OS reduce-motion setting) | off (no animations)
 };
 

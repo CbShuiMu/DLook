@@ -15,6 +15,8 @@
     <option value="ko" lang="ko">한국어</option>
     <option value="th" lang="th">ไทย</option>
   </select>
+  <!-- Edge-only: build_release.py removes "hidden" in the Edge package; other platforms keep it hidden. -->
+  <label class="switch" data-edge-only hidden><input id="play-enabled" type="checkbox" checked> <span id="play-label">使用 DLook 的 DLsite Play 界面</span></label>
   <button id="offline" type="button">离线播放</button>
   <p id="disclosure">DLook 在 DLsite 页面中的购物车入口为推广链接，价格不变。</p>
   <script src="language.js"></script>

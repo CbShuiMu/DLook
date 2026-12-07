@@ -137,7 +137,6 @@
 .app[data-mode="mobile"] :is(.dock-center, .dock-tools) { display: none; }
 @media (max-width: 1280px) {
   .app[data-mode="desktop"] .volume-input { width: 60px; }
-  .app[data-mode="desktop"] .transport.tp-dock :is(.tp-shuffle, .tp-repeat) { display: none; }
 }
 @media (max-width: 1060px) {
   .app[data-mode="desktop"] .mini { grid-template-columns: minmax(160px, 1fr) minmax(300px, 1.6fr) auto; }

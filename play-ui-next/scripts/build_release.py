@@ -5,7 +5,7 @@ Writes exports/<version>/ with the same files as earlier releases:
   DLook-Safari.user.js, DLook-Safari.meta.js
 
 Usage (from the repository root):  python play-ui-next/scripts/build_release.py
-Development-only folders (dev/, dist/, scripts/) and the README are not packaged.
+Development-only folders (dev/, dist/, scripts/) and top-level .md notes are not packaged.
 The Firefox package reuses scripts/build_firefox.py unchanged; its reviewer source places the
 packaged files under chrome-extension/, so running build_firefox.py there reproduces it.
 """
@@ -29,15 +29,32 @@ EXCLUDE_FILES = {"README.md"}
 def packaged_files():
     for file in sorted(extension.rglob("*")):
         relative = file.relative_to(extension)
-        if not file.is_file() or relative.parts[0] in EXCLUDE_DIRS or relative.name in EXCLUDE_FILES:
+        if not file.is_file() or relative.parts[0] in EXCLUDE_DIRS or relative.name in EXCLUDE_FILES or (len(relative.parts) == 1 and relative.suffix == ".md"):
             continue
         yield file, relative.as_posix()
 
 
-def zip_extension(target: Path):
+# Edge only: the popup switch that turns off the redesigned Play UI (asked for by Edge review).
+# The source keeps it hidden, so Chrome, Firefox and the userscripts never show it.
+EDGE_HIDDEN = '<label class="switch" data-edge-only hidden>'
+EDGE_SHOWN = '<label class="switch" data-edge-only>'
+
+
+def edge_overrides():
+    popup = (extension / "popup.html").read_text(encoding="utf-8")
+    if popup.count(EDGE_HIDDEN) != 1:
+        raise SystemExit("popup.html: Edge-only Play switch marker not found")
+    return {"popup.html": popup.replace(EDGE_HIDDEN, EDGE_SHOWN)}
+
+
+def zip_extension(target: Path, overrides=None):
+    overrides = overrides or {}
     with ZipFile(target, "w", ZIP_DEFLATED, compresslevel=9) as archive:
         for file, name in packaged_files():
-            archive.write(file, name)
+            if name in overrides:
+                archive.writestr(name, overrides[name])
+            else:
+                archive.write(file, name)
 
 
 def main():
@@ -47,7 +64,7 @@ def main():
 
     chrome = output / f"DLook-Chrome-{version}.zip"
     zip_extension(chrome)
-    shutil.copyfile(chrome, output / f"DLook-Edge-{version}.zip")
+    zip_extension(output / f"DLook-Edge-{version}.zip", edge_overrides())
 
     spec = importlib.util.spec_from_file_location("build_firefox", root / "scripts" / "build_firefox.py")
     firefox = importlib.util.module_from_spec(spec)
