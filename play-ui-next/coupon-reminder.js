@@ -1,5 +1,7 @@
 // Final purchase page: show how many coupons DLsite says can be used for this order,
-// to the left of the "confirm purchase" button. Clicking opens DLsite's own coupon picker.
+// to the left of the "confirm purchase" button. Clicking opens DLsite's own coupon picker
+// through DLook's affiliate link (DLaf, aid DL00k; disclosed in the popup), which reloads
+// the purchase page with the picker open.
 const DLookCouponReminder = (() => {
   if (!/^\/[^/]+\/pay\//.test(location.pathname)) return null;
   const couponLink = 'a.message_attention[href*="coupon"]';
@@ -17,8 +19,43 @@ const DLookCouponReminder = (() => {
   card.addEventListener('click', event => {
     event.preventDefault();
     // The user picks and applies a coupon in DLsite's own dialog.
-    Array.from(document.querySelectorAll(couponLink)).find(visible)?.click();
+    const link = Array.from(document.querySelectorAll(couponLink)).find(visible);
+    const href = link && affiliateUrl(link);
+    if (href) location.assign(href);
+    else link?.click();
   });
+
+  // Same affiliate link form as the other DLook links (DLaf, aid DL00k). DLaf appends its own
+  // parameters to the very end of the target, after any #fragment, which would spoil
+  // #modal.coupon; so the target asks for the picker with ?dlook_open=coupon instead.
+  const openParam = 'dlook_open';
+  function affiliateUrl(link) {
+    let target;
+    try { target = new URL(link.getAttribute('href'), location.href); } catch { return null; }
+    if (target.origin !== location.origin || target.hash !== '#modal.coupon') return null;
+    target.hash = '';
+    for (const [name, value] of [['utm_medium', 'affiliate'], ['utm_campaign', 'bnlink'], ['utm_content', 'text'], [openParam, 'coupon']]) target.searchParams.set(name, value);
+    const site = (location.pathname.split('/')[1] || 'home').replace(/-touch$/, '');
+    return `https://dlaf.jp/${encodeURIComponent(site)}/dlaf/=/aid/DL00k/url/${encodeURIComponent(target.href)}`;
+  }
+
+  // DLsite closes the picker with history.go(-1), for "confirm" too. Opened by a page load (the
+  // affiliate link, a bookmark), that would leave the page and drop the chosen coupon. So the
+  // page gets an entry without the picker underneath this one: going back stays on the page.
+  function anchorCouponHistory() {
+    const url = new URL(location.href);
+    const requested = url.searchParams.get(openParam) === 'coupon';
+    if (!requested && (url.hash !== '#modal.coupon' || history.state?.dlookCouponBase)) return;
+    url.searchParams.delete(openParam);
+    url.hash = '';
+    try {
+      history.replaceState({ dlookCouponBase: true }, '', url.href);
+      history.pushState({ dlookCouponBase: true }, '', url.href + '#modal.coupon');
+    } catch { return; }
+    // pushState fires no hashchange; DLsite's page follows the hash through that event.
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  }
+  anchorCouponHistory();
 
   function usableCoupons() {
     // A chosen coupon is stored in these fields; no reminder is needed then.
