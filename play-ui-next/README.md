@@ -95,11 +95,11 @@ python play-ui-next/scripts/build_release.py
 - **电脑上的 Chrome、Edge**：使用 Document Picture-in-Picture。小窗是真正的网页，界面沿用播放器的歌词式字幕：点句子跳转、可以选中文字复制，悬停时出现播放控制和字号调节；颜色跟随主题色和深浅色设置，窗口大小会被记住。
 - **手机（Android Chrome 等），以及只支持视频画中画的浏览器**：把字幕画到 Canvas 上，转成视频流后放进画中画。小窗内的播放、暂停、上一首、下一首按钮通过 Media Session 控制播放。
 - **Safari（Mac、iPhone、iPad）**：和 Canvas 方式一样画出字幕视频，但开始播放时就提前准备好（iOS 只允许在点击的瞬间、对正在播放且可见的视频开启画中画）。默认情况下画中画视频静音，声音仍由原播放器输出；如果打开了下面的 CORS 测试开关，音频会经 Web Audio 接入画中画视频，由画中画视频发声。
-- **Firefox**：不支持网页发起画中画，因此不显示这个按钮。
+- **Firefox（电脑）**：网页无法主动发起画中画。点按钮后页面右下角出现字幕卡片（Canvas 画面），用户把鼠标移到上面点 Firefox 自带的画中画按钮，或右键视频选「画中画」，即可弹出置顶。卡片是画中画的来源，关闭卡片即结束。Firefox 手机版不显示按钮。
 
 测试开关（在控制台设置后刷新页面）：
 
-- `localStorage['dlook-float-mode'] = 'document' | 'canvas' | 'safari'`：强制使用某种方式。
+- `localStorage['dlook-float-mode'] = 'document' | 'canvas' | 'safari' | 'firefox'`：强制使用某种方式。
 - `localStorage['dlook-float-audio'] = 'muted'`：Safari 方式下不接管音频。
 - `localStorage['dlook-media-cors'] = 'use-credentials' | 'anonymous'`：Safari 方式下以 CORS 方式加载音轨。只有开启它，Web Audio 才会接管音频；如果 CDN 不允许跨域，在线音轨会无法播放。
 
@@ -164,7 +164,7 @@ node play-ui-next/dev/server.mjs
 python play-ui-next/scripts/build_release.py
 ```
 
-按 `manifest.json` 中的版本号，生成 `exports/<版本>/`，内容与之前的版本一致：Chrome、Edge 安装包，Firefox 安装包和审核源码包，以及 Safari 的 `DLook-Safari.user.js` 和 `DLook-Safari.meta.js`。Firefox 包复用项目原有的 `scripts/build_firefox.py`。
+按 `manifest.json` 中的版本号，生成 `exports/<版本>/`，内容与之前的版本一致：Chrome、Edge 安装包，Firefox 安装包和审核源码包，以及 Safari 的 `DLook-Safari.user.js` 和 `DLook-Safari.meta.js`。Firefox 包复用项目原有的 `scripts/build_firefox.py`。 只打 Firefox 包可加 `--firefox-only`（只生成 Firefox 安装包和审核源码包）。
 
 ## 更新记录
 

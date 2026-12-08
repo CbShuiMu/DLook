@@ -10,6 +10,8 @@
 // - "safari": Safari (macOS, iPhone, iPad). Like "canvas", but prepared before the tap (iOS needs
 //   a playing, visible video inside the tap) and, when the audio can be read, the track's sound
 //   is routed through Web Audio into the PiP video.
+// - "firefox": Firefox on computers. Pages can't open PiP there, so the canvas video is shown in a
+//   small card on the page and the user pops it out with Firefox's own Picture-in-Picture toggle.
 import { h, clear, formatTime } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { t } from '../core/i18n.js';
@@ -17,22 +19,24 @@ import * as prefs from '../core/prefs.js';
 import { timeline } from './captions.js';
 
 const ua = navigator.userAgent;
+const isFirefox = /firefox|fxios/i.test(ua) && !/seamonkey/i.test(ua);
 const isSafari = /safari/i.test(ua) && !/chrome|chromium|crios|fxios|edgios|edg\/|opr\/|android/i.test(ua);
 const isMobile = navigator.userAgentData?.mobile
   ?? (/android|iphone|ipad|ipod|mobile/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1));
 
 /** Which floating-captions method this browser gets (null: none). */
 export function floatMode(media) {
-  // Testing aid: localStorage['dlook-float-mode'] = 'document' | 'canvas' | 'safari' forces a method.
+  // Testing aid: localStorage['dlook-float-mode'] = 'document' | 'canvas' | 'safari' | 'firefox' forces a method.
   try {
     const forced = localStorage.getItem('dlook-float-mode');
-    if (['document', 'canvas', 'safari'].includes(forced)) return forced;
+    if (['document', 'canvas', 'safari', 'firefox'].includes(forced)) return forced;
   } catch {}
   if (isSafari) {
     const pip = media.webkitSupportsPresentationMode?.('picture-in-picture') || document.pictureInPictureEnabled;
     return pip && HTMLCanvasElement.prototype.captureStream ? 'safari' : null;
   }
   if (!isMobile && 'documentPictureInPicture' in window) return 'document';
+  if (isFirefox) return !isMobile && HTMLCanvasElement.prototype.captureStream ? 'firefox' : null;
   if (document.pictureInPictureEnabled && HTMLCanvasElement.prototype.captureStream) return 'canvas';
   return null;
 }
@@ -55,6 +59,7 @@ export function createFloatCaptions({ media, frame, cues: getCues, info: getInfo
     if (!mode || session) return;
     if (mode === 'document') setActive(await openDocument());
     else if (mode === 'canvas') setActive(await openCanvas());
+    else if (mode === 'firefox') setActive(await openFirefox());
     else setActive(await openSafari());
   }
   function close() { session?.close(); }
@@ -357,6 +362,62 @@ export function createFloatCaptions({ media, frame, cues: getCues, info: getInfo
         if (document.pictureInPictureElement === video) document.exitPictureInPicture().catch(() => {});
         cleanup();
       },
+    };
+  }
+
+  /* ================================================================ Firefox: manual PiP */
+  // Firefox has no requestPictureInPicture(), but its own PiP toggle works on any visible video
+  // (hover button, or right-click → Watch in Picture-in-Picture). So the caption video sits in a
+  // card on the page; once popped out, Firefox mirrors it on top while the card stays as its source.
+  async function openFirefox() {
+    const rig = canvasRig();
+    const { video, draw } = rig;
+    Object.assign(video.style, { position: 'static', left: '', top: '', width: '100%', height: 'auto',
+      opacity: '1', pointerEvents: 'auto', display: 'block', aspectRatio: '16 / 9', borderRadius: '10px', background: '#000' });
+    video.title = t('floatCaptions');
+    let closing = false;
+    const cleanup = () => {
+      if (closing) return;
+      closing = true;
+      clearInterval(heartbeat);
+      rig.dispose();
+      card.remove();
+      setActive(null);
+    };
+    const closeButton = h('button', { type: 'button', 'aria-label': t('close'), title: t('close'),
+      style: { all: 'unset', cursor: 'pointer', display: 'grid', placeItems: 'center', width: '24px', height: '24px',
+        borderRadius: '50%', color: 'var(--label-2, #888)', flex: 'none' },
+      onclick: () => cleanup() }, icon('close'));
+    const glyph = closeButton.querySelector('svg');
+    if (glyph) Object.assign(glyph.style, { width: '16px', height: '16px', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round' });
+    const card = h('div', { class: 'dlook-float-card', role: 'dialog', 'aria-label': t('floatCaptions'),
+      style: { position: 'fixed', right: '16px', bottom: '96px', width: '320px', boxSizing: 'border-box', zIndex: '2147483000', padding: '10px',
+        display: 'grid', gap: '8px', borderRadius: '16px', background: 'var(--glass-strong, rgba(30,30,32,.92))',
+        color: 'var(--label, #fff)', font: '12px/1.45 var(--font, system-ui, sans-serif)',
+        boxShadow: '0 12px 40px rgba(0,0,0,.35)', border: '1px solid var(--separator, rgba(255,255,255,.12))',
+        backdropFilter: 'blur(20px)' } },
+      h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', fontWeight: '600', fontSize: '13px' } },
+        h('span', { style: { flex: '1' } }, t('floatCaptions')), closeButton),
+      video,
+      h('div', { style: { color: 'var(--label-2, #aaa)' } }, t('floatFirefoxHint')));
+    // Copy the player's theme variables; the card lives on <body> so a transformed frame can't move it.
+    const styles = getComputedStyle(frame);
+    for (const name of THEME_VARS) card.style.setProperty(name, styles.getPropertyValue(name));
+    document.body.append(card);
+    rig.loadImage(getInfo().cover);
+    draw(true);
+    await video.play().catch(() => {});
+    // Firefox's PiP window pauses the video itself: treat that as play / pause for the real track.
+    video.addEventListener('pause', () => {
+      if (closing) return;
+      actions.toggle();
+      video.play().catch(() => {});
+    });
+    const heartbeat = setInterval(() => draw(), 500);
+    return {
+      tick: () => draw(),
+      refresh: () => { rig.loadImage(getInfo().cover); draw(true); },
+      close: cleanup,
     };
   }
 

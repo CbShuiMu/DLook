@@ -425,9 +425,6 @@ ul.cart_item_task:has(> .dlook-share-role) > li { flex-shrink: 0; }
 span.dlook-cart-media-tag { margin-inline-start: 3px; }
 .dlook-media-tag.dlook-media-missing,
 :is(.cart_list_item, ._cart_item) span.dlook-cart-media-tag.dlook-media-missing { background: #c62f3e; }
-/* Only DLsite's notice flag suggests the file; the description does not name it. */
-.dlook-media-tag.dlook-media-notice,
-:is(.cart_list_item, ._cart_item) span.dlook-cart-media-tag.dlook-media-notice { color: #3d2e00; background: #f2c230; }
 
 /* Final purchase page: coupon count to the left of DLsite's confirm button. */
 .payment_button_box:has(> .dlook-coupon-reminder) {

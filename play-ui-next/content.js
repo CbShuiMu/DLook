@@ -284,7 +284,6 @@
   function mediaTag(className, label) {
     const tag = part('span', className, label.text);
     if (!label.found) tag.classList.add('dlook-media-missing');
-    if (label.state === 'notice') tag.classList.add('dlook-media-notice');
     return tag;
   }
 
@@ -294,8 +293,7 @@
       const existing = Array.from(row.querySelectorAll('.dlook-cart-media-tag'));
       if (existing.length === labels.length && existing.every((tag, index) =>
         tag.parentElement === genre && tag.textContent === labels[index].text &&
-        tag.classList.contains('dlook-media-missing') === !labels[index].found &&
-        tag.classList.contains('dlook-media-notice') === (labels[index].state === 'notice'))) return;
+        tag.classList.contains('dlook-media-missing') === !labels[index].found)) return;
       for (const tag of existing) tag.remove();
       if (genre) genre.append(...labels.map(label => mediaTag('dlook-cart-media-tag', label)));
       return;
@@ -310,7 +308,7 @@
       if (wishlistPage) view.tags.classList.add('dlook-wishlist-media-tags');
       if (touch) view.tags.dataset.layout = view.badge.dataset.layout;
     }
-    const key = [bundleHref && copy.bundleTag, bundleHref, ...labels.map(label => `${label.state}:${label.text}`)].join('|');
+    const key = [bundleHref && copy.bundleTag, bundleHref, ...labels.map(label => label.text)].join('|');
     if (view.tags.dataset.key !== key) {
       const nodes = labels.map(label => mediaTag('dlook-media-tag', label));
       if (bundleHref) {

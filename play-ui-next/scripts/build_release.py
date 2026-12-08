@@ -62,9 +62,11 @@ def main():
     output = root / "exports" / version
     output.mkdir(parents=True, exist_ok=True)
 
-    chrome = output / f"DLook-Chrome-{version}.zip"
-    zip_extension(chrome)
-    zip_extension(output / f"DLook-Edge-{version}.zip", edge_overrides())
+    # --firefox-only: just the Firefox package and its reviewer source.
+    firefox_only = "--firefox-only" in sys.argv[1:]
+    if not firefox_only:
+        zip_extension(output / f"DLook-Chrome-{version}.zip")
+        zip_extension(output / f"DLook-Edge-{version}.zip", edge_overrides())
 
     spec = importlib.util.spec_from_file_location("build_firefox", root / "scripts" / "build_firefox.py")
     firefox = importlib.util.module_from_spec(spec)
@@ -92,7 +94,8 @@ def main():
                 if file.is_file():
                     archive.write(file, f"chrome-extension/{file.relative_to(staged).as_posix()}")
 
-    subprocess.run(["node", str(here / "build_userscript.mjs"), "--release"], cwd=root, check=True)
+    if not firefox_only:
+        subprocess.run(["node", str(here / "build_userscript.mjs"), "--release"], cwd=root, check=True)
     for file in sorted(output.iterdir()):
         print(f"{file.relative_to(root).as_posix()}  {file.stat().st_size:,} bytes")
 

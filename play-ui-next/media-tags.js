@@ -23,12 +23,21 @@ const DLookMediaTags = (() => {
   let saveTimer;
   const storage = globalThis.chrome?.storage?.local;
 
+  // DLsite's fixed note under the sample player ("subtitles (VTT) and script (TXT) for DLsite
+  // Play are included"). The page script renders it for works with `is_display_notice`, so it
+  // is not in the HTML other pages fetch; it is read as that notice, so the work page and lists
+  // tag the work the same way.
+  const noticeNote = '.c-chobitPlayer__text';
+
   function detect(root) {
     const read = selector => Array.from(root.querySelectorAll(selector), node => node.textContent).join('\n').normalize('NFKC');
-    const text = read(descriptions);
+    const notes = Array.from(root.querySelectorAll(noticeNote), node => node.textContent.normalize('NFKC'))
+      .filter(note => vtt.test(note) || txt.test(note));
+    let text = read(descriptions);
+    for (const note of notes) text = text.split(note).join('\n');
     // audio is null when the page shows no work type at all.
     const audio = root.querySelector(audioType) ? true : root.querySelector(workType) ? false : null;
-    return { subtitles: vtt.test(text) || vtt.test(read(formats)), script: txt.test(text), audio };
+    return { subtitles: vtt.test(text) || vtt.test(read(formats)), script: txt.test(text), notice: notes.length > 0, audio };
   }
 
   function loadStored() {
@@ -61,10 +70,10 @@ const DLookMediaTags = (() => {
     }, 500);
   }
 
-  // The product API's `is_display_notice` often goes with DLsite's note that VTT subtitles and
-  // TXT scripts are bundled, but not always (RJ01241629 has it and no such files), so it only
-  // makes a tentative tag; the description is still read for VTT / TXT. The API also gives the
-  // work type, which saves reading pages of works that are not voice works.
+  // The product API's `is_display_notice` goes with DLsite's note that VTT subtitles and TXT
+  // scripts are bundled, and marks both tags as present. The description is still read for
+  // VTT / TXT as well. The API also gives the work type, which saves reading pages of works
+  // that are not voice works.
   async function fetchProduct(id, floor) {
     const url = new URL(`/${floor}/api/=/product.json`, location.origin);
     url.searchParams.set('workno', id);
@@ -91,9 +100,9 @@ const DLookMediaTags = (() => {
     const notice = Boolean(product?.notice);
     try {
       const page = await fetchHtml(id, floor);
-      return { ...page, notice, audio: page.audio ?? product?.audio ?? null };
+      return { ...page, notice: notice || page.notice, audio: page.audio ?? product?.audio ?? null };
     } catch (error) {
-      // The page could not be read: the notice alone still gives the tentative tags.
+      // The page could not be read: the notice alone still gives the tags.
       if (notice) return { subtitles: false, script: false, notice, audio: product.audio ?? true };
       throw error;
     }
@@ -161,15 +170,12 @@ const DLookMediaTags = (() => {
     return undefined;
   }
 
-  // Both tags are shown once the result is known. Green: the description names the file
-  // (VTT → timed subtitles, TXT → script). Yellow: only DLsite's notice flag suggests it.
-  // Red ×: neither.
+  // Both tags are shown once the result is known. Green ✓: the description names the file or
+  // DLsite's notice says VTT subtitles and a TXT script are bundled. Red ×: neither.
   function labels(flags, copy) {
     if (!flags || flags.audio === false) return [];
-    const tag = (found, text, foundText = text) => found ? { text: `${foundText} ✓`, found: true, state: 'found' }
-      : flags.notice ? { text: `${text} ✓`, found: true, state: 'notice' }
-      : { text: `${text} ×`, found: false, state: 'missing' };
-    return [tag(flags.subtitles, copy.subtitles, copy.timedSubtitles || copy.subtitles), tag(flags.script, copy.script)];
+    const tag = (found, text) => found || flags.notice ? { text: `${text} ✓`, found: true } : { text: `${text} ×`, found: false };
+    return [tag(flags.subtitles, copy.subtitles), tag(flags.script, copy.script)];
   }
 
   // Product pages: the visible text decides alone only when it already shows both formats
@@ -179,7 +185,7 @@ const DLookMediaTags = (() => {
     if (original === undefined && !(visible.subtitles && visible.script)) return undefined;
     return {
       subtitles: visible.subtitles || Boolean(original?.subtitles), script: visible.script || Boolean(original?.script),
-      notice: Boolean(original?.notice), audio: visible.audio ?? original?.audio ?? null,
+      notice: Boolean(visible.notice || original?.notice), audio: visible.audio ?? original?.audio ?? null,
     };
   }
 
