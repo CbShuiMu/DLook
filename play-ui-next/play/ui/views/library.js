@@ -9,13 +9,15 @@ import { page } from '../page.js';
 import { workCard, workRow, personCard, skeletonGrid } from '../cards.js';
 import * as offline from '../../data/offline.js';
 import * as api from '../../data/api.js';
-import { workTitle, circleOf, authorNames, voiceNames, categoryOf, searchText } from '../state.js';
+import { workTitle, circleOf, authorNames, voiceNames, staffNames, categoryOf, searchText } from '../state.js';
 
 const CATEGORIES = [
   { value: 'all', icon: 'grid' },
   { value: 'audio', icon: 'headphones' },
   { value: 'video', icon: 'film' },
   { value: 'comic', icon: 'book' },
+  { value: 'novel', icon: 'doc' },
+  { value: 'game', icon: 'game' },
   { value: 'other', icon: 'sparkle' },
 ];
 const SORTS = ['purchased', 'purchasedOld', 'release', 'title', 'circle', 'recent'];
@@ -80,17 +82,22 @@ export async function create(app, route) {
   }
   paintLayoutButton();
   // Genre filter (DLsite Play's 「分类」): works must carry every selected genre, or any of them.
-  let selectedGenres = new Set(), genreMode = 'all';
+  // The age rating (全年龄向 / R15 / R18) sits on top of it, like the official filter.
+  let selectedGenres = new Set(), selectedAges = new Set(), genreMode = 'all';
+  const ageOf = work => ['r15', 'r18'].includes(String(work.age).toLowerCase()) ? String(work.age).toLowerCase() : 'all';
+  const filtering = () => selectedGenres.size > 0 || selectedAges.size > 0;
   const filterBadge = h('span', { class: 'filter-badge', 'aria-hidden': 'true' });
   const filterButton = kit.iconButton('filter', t('genreFilter'), () => openGenres(), { tone: 'soft', className: 'filter-toggle' });
   filterButton.append(filterBadge);
   function paintFilterButton() {
-    filterBadge.textContent = selectedGenres.size ? String(selectedGenres.size) : '';
-    filterButton.toggleAttribute('data-active', selectedGenres.size > 0);
+    const count = selectedGenres.size + selectedAges.size;
+    filterBadge.textContent = count ? String(count) : '';
+    filterButton.toggleAttribute('data-active', count > 0);
   }
-  const matchesGenres = (work, ids = selectedGenres, mode = genreMode) => {
+  const matchesGenres = (work, ids = selectedGenres, mode = genreMode, ages = selectedAges) => {
+    if (ages.size && !ages.has(ageOf(work))) return false;
     if (!ids.size) return true;
-    const own = work.genres ?? [];
+    const own = (work.genres ?? []).map(Number);
     return mode === 'all' ? [...ids].every(id => own.includes(id)) : own.some(id => ids.has(id));
   };
   const moreButton = kit.iconButton('more', t('more'), (e, button) => openMore(button), { tone: 'soft' });
@@ -145,29 +152,36 @@ export async function create(app, route) {
     const works = visibleWorks() ?? [];
     const category = prefs.get('libraryCategory');
     const base = works.filter(work => category === 'all' || isPerson || categoryOf(work) === category);
-    const draft = new Set(selectedGenres);
+    const draft = new Set(selectedGenres), draftAges = new Set(selectedAges);
     let mode = genreMode;
     const confirm = h('button', { type: 'button', class: 'genre-confirm', onclick: () => {
-      selectedGenres = draft; genreMode = mode; paintFilterButton(); render(); panel.close(true);
+      selectedGenres = draft; selectedAges = draftAges; genreMode = mode; paintFilterButton(); render(); panel.close(true);
     } });
-    const reset = h('button', { type: 'button', class: 'genre-reset', text: t('reset'), onclick: () => { draft.clear(); paint(); } });
+    const reset = h('button', { type: 'button', class: 'genre-reset', text: t('reset'), onclick: () => { draft.clear(); draftAges.clear(); paint(); } });
+    const ageTally = new Map();
+    for (const work of base) ageTally.set(ageOf(work), (ageTally.get(ageOf(work)) ?? 0) + 1);
+    const ageChips = ['all', 'r15', 'r18'].map(age => h('button', { type: 'button', class: 'genre-chip age-chip', dataset: { age }, 'aria-pressed': 'false',
+      onclick: () => { draftAges.has(age) ? draftAges.delete(age) : draftAges.add(age); paint(); } },
+    h('span', { text: t(age === 'all' ? 'ageAllAges' : age) }), h('span', { class: 'chip-count', text: String(ageTally.get(age) ?? 0) })));
+    const ageGroup = h('section', { class: 'genre-group age-group' }, h('h3', { text: t('ageFilter') }), h('div', { class: 'genre-chips' }, ageChips));
     const modeSwitch = kit.segmented([{ value: 'all', label: t('genreAll') }, { value: 'any', label: t('genreAny') }], mode,
       value => { mode = value; paint(); }, { className: 'genre-mode', label: t('genreFilter') });
     const panel = kit.sheet({ title: t('genreFilter'), className: 'genre-sheet' });
     const list = h('div', { class: 'genre-list' }, kit.spinner());
-    panel.body.append(modeSwitch, list);
+    panel.body.append(ageGroup, modeSwitch, list);
     panel.panel.append(h('footer', { class: 'genre-foot' }, reset, confirm));
     const chips = [];
     function paint() {
-      const count = base.filter(work => matchesGenres(work, draft, mode)).length;
+      const count = base.filter(work => matchesGenres(work, draft, mode, draftAges)).length;
       confirm.textContent = t('genreApply', count);
-      confirm.disabled = draft.size > 0 && !count;
-      reset.disabled = !draft.size;
+      confirm.disabled = (draft.size > 0 || draftAges.size > 0) && !count;
+      reset.disabled = !draft.size && !draftAges.size;
+      for (const chip of ageChips) chip.setAttribute('aria-pressed', String(draftAges.has(chip.dataset.age)));
       for (const chip of chips) chip.setAttribute('aria-pressed', String(draft.has(Number(chip.dataset.id))));
     }
     paint();
     const tally = new Map();
-    for (const work of base) for (const id of work.genres ?? []) tally.set(id, (tally.get(id) ?? 0) + 1);
+    for (const work of base) for (const id of work.genres ?? []) tally.set(Number(id), (tally.get(Number(id)) ?? 0) + 1);
     try {
       const { genres, categories } = await api.genres([...tally.keys(), ...selectedGenres]);
       const groups = categories.map(item => ({ item, genres: [...genres.values()]
@@ -207,12 +221,14 @@ export async function create(app, route) {
     if (isPerson) {
       works = works.filter(work => params.view === 'voices'
         ? voiceNames(work).includes(params.person)
-        : circleOf(work)?.name === params.person || (work.workno.startsWith('BJ') && authorNames(work).includes(params.person)));
+        : circleOf(work)?.name === params.person || (work.workno.startsWith('BJ') && authorNames(work).includes(params.person))
+          // Staff credits (scenario, illustration, music…) link here from the work page.
+          || staffNames(work).includes(params.person));
     }
     return works;
   }
   function counts(works) {
-    const result = { all: works.length, audio: 0, video: 0, comic: 0, other: 0 };
+    const result = { all: works.length, audio: 0, video: 0, comic: 0, novel: 0, game: 0, other: 0 };
     for (const work of works) result[categoryOf(work)]++;
     return result;
   }
@@ -275,7 +291,7 @@ export async function create(app, route) {
       }
       let list = category === 'all' || isPerson ? works : works.filter(work => categoryOf(work) === category);
       if (query) list = list.filter(work => searchText(work).includes(query));
-      if (selectedGenres.size) list = list.filter(work => matchesGenres(work));
+      if (filtering()) list = list.filter(work => matchesGenres(work));
       pending = sorted(list);
       const layout = prefs.get('libraryLayout');
       renderMode = `works-${layout}`;
@@ -291,7 +307,7 @@ export async function create(app, route) {
       clear(results, container);
       rendered = 0;
       if (!pending.length) {
-        clear(results, query || category !== 'all' || selectedGenres.size
+        clear(results, query || category !== 'all' || filtering()
           ? kit.emptyState('search', t('noResults'))
           : isHidden ? kit.emptyState('eyeOff', t('hidden'))
             : library().failed ? kit.errorState(t('syncFailed'), () => state.loadLibrary({ force: true }).then(render, render))
@@ -327,7 +343,7 @@ export async function create(app, route) {
   /* ---------------- continue shelf */
   const extra = new Map(), requested = new Set();
   function renderShelf() {
-    const show = view === 'works' && !isPerson && !isHidden && !query && !selectedGenres.size && prefs.get('libraryCategory') === 'all';
+    const show = view === 'works' && !isPerson && !isHidden && !query && !filtering() && prefs.get('libraryCategory') === 'all';
     const activity = state.get('activity');
     const history = state.get('history') ?? [];
     const library = state.get('library');
@@ -350,7 +366,7 @@ export async function create(app, route) {
     shelf.hidden = false;
     const playing = app.player.current();
     clear(shelf, h('div', { class: 'section-head' }, h('h2', { text: t('continue') })),
-      h('div', { class: 'shelf-row', role: 'list' }, works.map(work => {
+      h('div', { class: 'shelf-row', role: 'list', onwheel: wheelSideways }, works.map(work => {
         const card = workCard(work, {
           activity: activity.get(work.workno), saved: savedWorks.has(work.workno),
           playing: playing?.workno === work.workno && playing.playing,
@@ -359,6 +375,17 @@ export async function create(app, route) {
         card.setAttribute('role', 'listitem');
         return card;
       })));
+  }
+
+  /** The mouse wheel moves the shelf sideways (down → right, up → left) until it reaches an end. */
+  function wheelSideways(event) {
+    const row = event.currentTarget;
+    if (event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY) || row.scrollWidth <= row.clientWidth) return;
+    const max = row.scrollWidth - row.clientWidth;
+    if ((event.deltaY < 0 && row.scrollLeft <= 0) || (event.deltaY > 0 && row.scrollLeft >= max - 1)) return;
+    event.preventDefault();
+    const unit = event.deltaMode === 1 ? 40 : event.deltaMode === 2 ? row.clientWidth : 1;
+    row.scrollBy({ left: event.deltaY * unit, behavior: Math.abs(event.deltaY) > 60 ? 'smooth' : 'auto' });
   }
 
   /** Resumes a work straight from its card (DLsite Play's "continue listening"). */

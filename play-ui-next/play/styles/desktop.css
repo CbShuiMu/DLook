@@ -215,3 +215,38 @@
 
 /* Extension offline page: no lists in the sidebar. */
 .app[data-standalone] .side-lists { display: none; }
+
+/* Video on a wide desktop ("theater", player.js arrange()): the picture fills the large right
+   area, the title and queue run down a narrow left column (queue in the bottom-left). */
+.app[data-mode="desktop"] .full[data-split][data-theater] .np-body,
+.app[data-mode="desktop"] .full[data-split][data-theater]:not([data-captions]) .np-body { grid-template-columns: minmax(260px, 320px) minmax(0, 1fr); gap: 28px; padding: 0 28px 24px; justify-content: stretch; }
+.app[data-mode="desktop"] .full[data-split][data-theater] .np-right,
+.app[data-mode="desktop"] .full[data-split][data-theater]:not([data-captions]) .np-right { display: flex; min-width: 0; min-height: 0; }
+.app[data-mode="desktop"] .full[data-split][data-theater] .np-stage { flex: 1; width: 100%; height: 100%; container-type: size; }
+.app[data-mode="desktop"] .full[data-split][data-theater] .full-art,
+.app[data-mode="desktop"] .full[data-split][data-theater][data-captions] .full-art { width: min(100cqw, calc(100cqh * var(--ratio))); }
+.app[data-mode="desktop"] .full[data-split][data-theater] .np-left { justify-content: flex-start; padding-top: 8px; }
+.app[data-mode="desktop"] .full[data-split][data-theater] .np-meta { width: 100%; }
+.app[data-mode="desktop"] .full[data-split][data-theater] .np-meta .np-title { font-size: 19px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.app[data-mode="desktop"] .full[data-split][data-theater] .np-queue { width: 100%; }
+/* Captions sit on the picture: only the current line, like video subtitles. */
+.app[data-mode="desktop"] .full[data-split][data-theater] .captions-pane,
+.full-art:fullscreen .captions-pane {
+  position: absolute; left: 6%; right: 6%; bottom: 64px; z-index: 2;
+  width: auto !important; height: auto !important; max-height: 40%; flex: none !important; overflow: hidden; pointer-events: none;
+  -webkit-mask: none !important; mask: none !important;
+  text-align: center;
+}
+.app[data-mode="desktop"] .full[data-split][data-theater] .captions-out::before, .app[data-mode="desktop"] .full[data-split][data-theater] .captions-out::after,
+.full-art:fullscreen .captions-out::before, .full-art:fullscreen .captions-out::after { display: none; }
+.app[data-mode="desktop"] .full[data-split][data-theater] .captions-pane .cue,
+.full-art:fullscreen .captions-pane .cue { display: none; }
+.app[data-mode="desktop"] .full[data-split][data-theater] .captions-pane .cue[aria-current="true"],
+.full-art:fullscreen .captions-pane .cue[aria-current="true"] {
+  display: inline-block; visibility: visible !important; opacity: 1 !important; transform: none !important; margin: 0;
+  padding: 4px 14px; border-radius: 10px; background: rgba(0, 0, 0, .55); color: #fff;
+  font-size: clamp(18px, 1.7vw, 28px) !important; text-shadow: 0 1px 3px rgba(0, 0, 0, .6);
+}
+.app[data-mode="desktop"] .full[data-split][data-theater] .captions-pane .cue p + p, .full-art:fullscreen .captions-pane .cue p + p { color: rgba(255, 255, 255, .8); }
+.app[data-mode="desktop"] .full[data-split][data-theater] .captions-pane[data-empty],
+.full-art:fullscreen .captions-pane[data-empty] { display: none; }

@@ -17,7 +17,7 @@ export function authorize({ force = false } = {}) {
 // the last sync, so another account's cache must never be continued.
 async function libraryKey() {
   const account = await authorize().catch(() => null);
-  return `library:v3:${account?.account_id ?? 'anonymous'}:${account?.production_id ?? ''}`;
+  return `library:v4:${account?.account_id ?? 'anonymous'}:${account?.production_id ?? ''}`;
 }
 let syncing;
 
@@ -174,6 +174,13 @@ export function normalize(work) {
     translation: Boolean(work.is_community_translation),
     authors: Array.isArray(work.authors) ? work.authors.map(author => ({ name: author?.name ?? {} })).filter(a => a.name) : [],
     tags: tagNames(work.tags, 'created_by'),
+    // Staff credits as the store lists them (作家 / シナリオ / イラスト / 音楽).
+    credits: {
+      author: tagNames(work.tags, 'created_by'),
+      scenario: tagNames(work.tags, 'scenario_by'),
+      illust: tagNames(work.tags, 'illust_by'),
+      music: tagNames(work.tags, 'music_by'),
+    },
     // Voice actors are only ever the `voice_by` tags; `authors` are creators (writers, artists).
     voices: tagNames(work.tags, 'voice_by'),
     genres: Array.isArray(work.genre_ids) ? work.genre_ids : [],
@@ -296,17 +303,51 @@ export function invalidateActivity() {
 export async function genres(ids) {
   const cached = (await kv.peek('genres:v1'))?.value ?? { genres: [], categories: [] };
   const known = new Set(cached.genres.map(genre => genre.id));
-  const missing = [...new Set(ids)].filter(id => !known.has(id));
+  // Ids arrive as numbers or numeric strings; anything else makes the request invalid.
+  const missing = [...new Set(ids.map(Number))].filter(id => Number.isInteger(id) && id > 0 && !known.has(id));
   let value = cached;
   if (missing.length && navigator.onLine) {
     const genres = [...cached.genres], categories = new Map(cached.categories.map(item => [item.id, item]));
-    for (const batch of chunk(missing, 300)) {
-      const data = await api('/api/v3/genres', { method: 'POST', body: { genre_ids: batch } });
-      genres.push(...(data?.genres ?? []));
-      for (const item of data?.categories ?? []) categories.set(item.id, item);
-    }
+    // The endpoint accepts at most 100 ids per request (larger batches answer 400), so big
+    // libraries are asked in pages; one failed page does not lose the others.
+    let failed = 0;
+    const batches = chunk(missing, 100);
+    await pool(batches, 3, async batch => {
+      try {
+        const data = await api('/api/v3/genres', { method: 'POST', body: { genre_ids: batch } });
+        genres.push(...(data?.genres ?? []));
+        for (const item of data?.categories ?? []) categories.set(item.id, item);
+      } catch { failed++; }
+    });
+    if (failed === batches.length && !cached.genres.length) throw new Error('genres failed');
     value = { genres, categories: [...categories.values()] };
     await kv.put('genres:v1', value);
   }
   return { genres: new Map(value.genres.map(genre => [genre.id, genre])), categories: value.categories.slice().sort((a, b) => a.sort - b.sort) };
+}
+
+/* ------------------------------------------------------------------ store languages */
+
+// Language edition of each work (JPN, ENG, CHI_HANS, CHI_HANT, KO_KR…), from the store's
+// product API: translations name it in translation_info.lang, originals in their options.
+const STORE_LANGS = 'store-langs:v1';
+const LANG_CODES = ['JPN', 'ENG', 'CHI_HANS', 'CHI_HANT', 'KO_KR', 'SPA', 'GER', 'FRE', 'IND', 'ITA', 'POR', 'SWE', 'THA', 'VIE', 'RUS', 'ARA'];
+const languageOf = product => {
+  const lang = product?.translation_info?.lang;
+  if (lang) return lang;
+  const options = String(product?.options ?? '').split('#');
+  return LANG_CODES.find(code => options.includes(code)) ?? (product ? 'JPN' : null);
+};
+
+/** `{ workno: code }` for the given works; unknown ones are looked up once and remembered. */
+export async function storeLanguages(worknos) {
+  const cached = { ...((await kv.peek(STORE_LANGS))?.value ?? {}) };
+  const missing = [...new Set(worknos)].filter(workno => WORKNO.test(workno) && !(workno in cached));
+  if (missing.length && navigator.onLine) {
+    await pool(missing, 3, async workno => {
+      try { cached[workno] = languageOf(await storeProduct(workno)); } catch {}
+    });
+    await kv.put(STORE_LANGS, cached);
+  }
+  return Object.fromEntries(worknos.map(workno => [workno, cached[workno] ?? null]));
 }

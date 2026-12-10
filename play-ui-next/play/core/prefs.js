@@ -13,6 +13,7 @@ const defaults = {
   skipForward: 30,
   autoplayNext: true,
   volume: 1,
+  videoQuality: 'auto',      // 'auto' | max video height to stream (e.g. 720): locks HLS to one rendition
   rates: {},                 // workno -> playback rate
   readerDirection: 'rtl',    // rtl | ltr
   readerMode: 'auto',        // auto | single | spread | vertical

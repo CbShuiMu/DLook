@@ -161,15 +161,30 @@ export const authorNames = work => {
 export const voiceNames = work => work?.voices ?? [];
 
 /** Category used by the library filter chips. */
+// Work types grouped like DLsite Play's own library tabs (its work_type → category table).
+const NOVEL_TYPES = ['NR2', 'NRE', 'KSV'];
+const GAME_TYPES = ['DNV', 'ACN', 'QIZ', 'ADV', 'RPG', 'TBL', 'SLN', 'TYP', 'STG', 'PZL', 'ETC'];
+const BOOK_TYPES = ['MNG', 'SCM', 'WBT', 'ICG', 'COM', 'GSH', 'IN2', 'MDC', 'IST', 'INV', 'ET3'];
 export function categoryOf(work) {
   const type = work?.type;
   if (['SOU', 'MUS', 'VCM'].includes(type) || work?.app === 'sound') return 'audio';
   if (type === 'MOV') return 'video';
-  if (['MNG', 'SCM', 'WBT', 'ICG', 'COM', 'KSV'].includes(type) || work?.app === 'viewer' || work?.workno?.startsWith('BJ')) return 'comic';
+  if (NOVEL_TYPES.includes(type)) return 'novel';
+  if (GAME_TYPES.includes(type)) return 'game';
+  if (BOOK_TYPES.includes(type) || work?.app === 'viewer' || work?.workno?.startsWith('BJ')) return 'comic';
   return 'other';
 }
 
-export const kindIcon = category => ({ audio: 'headphones', video: 'film', comic: 'book', other: 'sparkle' }[category] ?? 'sparkle');
+/** Categories whose primary action opens the first readable file. */
+export const readable = category => category === 'comic' || category === 'novel';
+
+export const kindIcon = category => ({ audio: 'headphones', video: 'film', comic: 'book', novel: 'doc', game: 'game', other: 'sparkle' }[category] ?? 'sparkle');
+
+/** Staff credits ({ author, scenario, illust, music }); older cached works only have `tags`. */
+export const creditsOf = work => work?.credits ?? { author: work?.tags ?? [], scenario: [], illust: [], music: [] };
+
+/** Every staff name of a work except voice actors (they have their own pages). */
+export const staffNames = work => [...new Set(Object.values(creditsOf(work)).flat())];
 
 /** Search text cached per work so typing stays smooth on large libraries. */
 const searchIndex = new WeakMap();

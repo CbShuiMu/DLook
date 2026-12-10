@@ -1,8 +1,10 @@
 /* Library, work, collections, offline and settings views. */
 
 /* ---------------- library toolbar */
-.library-tools { display: grid; gap: 12px; margin-bottom: 8px; }
-.tools-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+/* One shrinkable column: long chip rows or counts never widen the toolbar past the screen. */
+.library-tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 8px; min-width: 0; max-width: 100%; }
+.tools-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.tools-row > * { min-width: 0; max-width: 100%; }
 .search {
   display: flex;
   align-items: center;
@@ -61,7 +63,8 @@
 
 .sync-line { display: flex; align-items: center; gap: 8px; color: var(--label-2); font-size: 13px; }
 
-.shelf { margin-bottom: 8px; }
+/* The "continue" shelf is its own band: a divider and some air keep it apart from the library grid. */
+.shelf { margin-bottom: 22px; padding-bottom: 18px; border-bottom: .5px solid var(--separator); }
 .shelf-row {
   display: grid;
   grid-auto-flow: column;
@@ -337,3 +340,29 @@
 .genre-reset:disabled { opacity: .4; cursor: default; }
 .genre-confirm { flex: 1; height: 44px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
 .genre-confirm:disabled { opacity: .45; cursor: default; }
+
+/* Age rating row on top of the genre filter. */
+.age-group { margin-bottom: 14px; padding-bottom: 14px; border-bottom: .5px solid var(--separator); }
+.age-chip { min-height: 34px; padding: 0 16px; border-radius: var(--r-pill); font-weight: 600; }
+
+/* ---------------- work page: series, credits, per-track progress */
+.work-series:empty { display: none; }
+.series-button { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 36px; padding: 0 14px 0 11px; border-radius: 12px; border: .5px solid var(--glass-edge); background: var(--glass-weak); color: var(--label); font: inherit; font-size: 14px; cursor: pointer; transition: background-color var(--fast) ease, border-color var(--fast) ease; }
+.series-button:hover { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 34%, transparent); }
+.series-button .i { width: 18px; height: 18px; color: var(--accent); flex: none; }
+.series-label { color: var(--label-2); flex: none; }
+.series-button strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.as-dialog .series-sheet { width: min(640px, 92vw); max-height: min(760px, 88vh); }
+.series-count { margin: 0 0 10px; color: var(--label-2); font-size: 13px; }
+.series-langs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.series-langs:empty { display: none; }
+.series-langs .chip { min-height: 32px; font-size: 13px; }
+.series-list { display: grid; gap: 4px; }
+.credit-links .link { color: var(--accent); font: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.credit-links .link:hover { text-decoration: underline; }
+.credit-sep { color: var(--label-3); }
+.file-progress { display: inline-flex; align-items: center; gap: 8px; flex: none; margin-left: auto; color: var(--label-2); }
+.file-progress i { display: block; width: clamp(56px, 9vw, 120px); height: 4px; border-radius: 3px; background: linear-gradient(90deg, var(--accent) var(--p), var(--fill-2) var(--p)); }
+.file-progress .i { width: 18px; height: 18px; padding: 2px; border-radius: 50%; background: var(--fill-2); color: var(--label); }
+.file-progress[data-done] .i { background: var(--accent-soft); color: var(--accent); }
+.file-progress:not([data-done]) { padding-right: 26px; }

@@ -94,6 +94,22 @@ export function createPlayer(app, root) {
   const fullArt = art();
   fullArt.classList.add('full-art');
   fullArt.append(media);
+  // Video controls over the picture (desktop full player and full screen): play, seek,
+  // volume, a quality lock and full screen. Hidden for audio.
+  const videoSeek = seekBar('video-seek');
+  const videoPlay = kit.iconButton('playFill', t('play'), () => toggle(), { className: 'vc-play', size: 'sm' });
+  const qualityButton = h('button', { type: 'button', class: 'ib vc-quality', 'aria-label': t('quality'), title: t('quality'), hidden: true, onclick: () => qualityMenu(qualityButton) }, h('span', { class: 'quality-text' }));
+  const fullscreenButton = kit.iconButton('fullscreen', t('fullscreen'), () => toggleFullscreen(), { className: 'vc-full', size: 'sm' });
+  const videoBar = h('div', { class: 'video-bar' }, videoPlay, videoSeek.node, volumeControl(), qualityButton, fullscreenButton);
+  fullArt.append(videoBar);
+  let idleTimer;
+  const wake = () => {
+    fullArt.setAttribute('data-awake', '');
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => { if (!videoBar.matches(':hover, :focus-within')) fullArt.removeAttribute('data-awake'); }, 2600);
+  };
+  fullArt.addEventListener('pointermove', wake);
+  fullArt.addEventListener('pointerdown', wake);
   const captionsPane = h('div', { class: 'captions-pane', hidden: true });
   const captionsOutput = h('div', { class: 'captions-out' });
   captionsPane.append(captionsOutput, h('div', { class: 'captions-empty' },
@@ -646,6 +662,8 @@ export function createPlayer(app, root) {
         resumeAt ? meta.then(value => progress.position(item.work.workno, value?.key)) : 0,
         userCaptions.get(item.work.workno, pathOf(item)).catch(() => null),
       ]);
+      // Streaming video: learn its renditions so the quality can be locked.
+      const renditions = source.video && !source.local ? await readVariants(source.src) : [];
       if (id !== requestId) { source.revoke.forEach(url => URL.revokeObjectURL(url)); return false; }
       if (report && !media.paused) reportProgress();
       const previousWork = report?.workno;
@@ -654,9 +672,14 @@ export function createPlayer(app, root) {
       release();
       playingUrls = source.revoke;
       playingLocalVideo = source.video && source.local;
+      variants = renditions;
+      streamSrc = source.video && !source.local ? source.src : null;
+      const locked = streamSrc ? lockedSource() : { src: source.src, revoke: [] };
+      playingUrls.push(...locked.revoke);
+      paintQuality();
       if (!selection || selection.queue !== queue) setOrder(queue.length, index);
       selection = { queue, index, returnHref: returnHref ?? selection?.returnHref };
-      media.src = source.src;
+      media.src = locked.src;
       if (position > 0) media.currentTime = position;
       media.playbackRate = prefs.get('rates')?.[item.work.workno] ?? 1;
       setRate(media.playbackRate);
@@ -664,6 +687,7 @@ export function createPlayer(app, root) {
       userRecord = imported;
       cues = userRecord ? userCaptions.shifted(userRecord) : officialCues;
       full.toggleAttribute('data-video', source.video);
+      arrange();
       for (const button of root.querySelectorAll('.tb-pip')) button.hidden = !source.video || !document.pictureInPictureEnabled;
       present(item);
       status.textContent = '';
@@ -760,13 +784,14 @@ export function createPlayer(app, root) {
     const time = Math.min(duration, media.currentTime || 0);
     dockSeek.update(time, duration);
     fullSeek.update(time, duration);
+    videoSeek.update(time, duration);
     miniProgress.style.transform = `scaleX(${duration ? time / duration : 0})`;
     if (!captionsPane.hidden && expanded) renderCaptions(cues, time);
     floating.tick();
     const playing = !media.paused && !media.ended;
     if (playing !== root.hasAttribute('data-playing')) {
       root.toggleAttribute('data-playing', playing);
-      for (const button of [miniPlay, dockTransport.play, fullTransport.play]) {
+      for (const button of [miniPlay, dockTransport.play, fullTransport.play, videoPlay]) {
         button.setAttribute('aria-label', playing ? t('pause') : t('play'));
         button.title = playing ? t('pause') : t('play');
         clear(button, icon(playing ? 'pauseFill' : 'playFill'));
@@ -793,11 +818,79 @@ export function createPlayer(app, root) {
   media.addEventListener('resize', fitVideo);
   media.addEventListener('emptied', () => { fullArt.removeAttribute('data-frame'); fullArt.style.setProperty('--ratio', String(coverRatio)); });
   media.addEventListener('click', () => toggle());
-  media.addEventListener('dblclick', () => {
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else if (media.requestFullscreen) media.requestFullscreen().catch(() => {});
+  media.addEventListener('dblclick', () => toggleFullscreen());
+  /** Full screen keeps DLook's own controls and captions (the whole picture card goes full screen). */
+  function toggleFullscreen() {
+    if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
+    if (fullArt.requestFullscreen) fullArt.requestFullscreen().catch(() => media.requestFullscreen?.().catch(() => {}));
     else media.webkitEnterFullscreen?.();
+  }
+  document.addEventListener('fullscreenchange', () => {
+    const on = Boolean(document.fullscreenElement);
+    fullArt.toggleAttribute('data-fullscreen', on && app.shadow.fullscreenElement === fullArt);
+    clear(fullscreenButton, icon(on ? 'exitFullscreen' : 'fullscreen'));
+    fullscreenButton.setAttribute('aria-label', on ? t('exitFullscreen') : t('fullscreen'));
+    fullscreenButton.title = fullscreenButton.getAttribute('aria-label');
   });
+
+  /* ---------------------------------------------------------------- video quality lock */
+  // DLsite streams video as HLS with several renditions (720p / 480p / 240p). The browser
+  // drops to a low one on the smallest hiccup and is slow to come back, so the quality can be
+  // locked: the player then gets a playlist that lists only the chosen rendition.
+  let variants = [], streamSrc = null;
+  async function readVariants(src) {
+    try {
+      const response = await fetch(src, { credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(8000) });
+      if (!response.ok) return [];
+      const lines = (await response.text()).split(/\r?\n/);
+      const found = [];
+      lines.forEach((line, index) => {
+        if (!line.startsWith('#EXT-X-STREAM-INF:')) return;
+        const uri = lines.slice(index + 1).find(next => next && !next.startsWith('#'));
+        if (!uri) return;
+        const url = new URL(uri, src);
+        if (!url.search) url.search = new URL(src).search;
+        found.push({ height: Number(/RESOLUTION=\d+x(\d+)/.exec(line)?.[1]) || 0, info: line, url: url.href });
+      });
+      return found.sort((a, b) => b.height - a.height);
+    } catch {
+      return [];
+    }
+  }
+  /** The source to play for the current quality setting (a one-rendition playlist when locked). */
+  function lockedSource() {
+    const want = Number(prefs.get('videoQuality'));
+    if (!want || variants.length < 2 || !streamSrc) return { src: streamSrc, revoke: [] };
+    const pick = variants.find(variant => variant.height <= want) ?? variants.at(-1);
+    const text = ['#EXTM3U', '#EXT-X-VERSION:3', '#EXT-X-INDEPENDENT-SEGMENTS', pick.info, pick.url].join('\n');
+    const src = URL.createObjectURL(new Blob([text], { type: 'application/vnd.apple.mpegurl' }));
+    return { src, revoke: [src] };
+  }
+  const qualityName = value => Number(value) ? `${value}p` : t('qualityAuto');
+  function paintQuality() {
+    qualityButton.hidden = variants.length < 2;
+    qualityButton.querySelector('.quality-text').textContent = Number(prefs.get('videoQuality')) ? qualityName(prefs.get('videoQuality')) : t('qualityAuto');
+    qualityButton.toggleAttribute('data-active', Boolean(Number(prefs.get('videoQuality'))));
+  }
+  function qualityMenu(anchor) {
+    const current = Number(prefs.get('videoQuality')) || 0;
+    kit.menu(anchor, [
+      { label: t('qualityAuto'), checked: !current, onSelect: () => setQuality('auto') },
+      ...variants.map(variant => ({ label: qualityName(variant.height), checked: current === variant.height, onSelect: () => setQuality(variant.height) })),
+    ], { title: t('quality') });
+  }
+  function setQuality(value) {
+    prefs.set('videoQuality', value);
+    paintQuality();
+    if (Number(value)) kit.toast(t('qualityLocked', qualityName(value)), { icon: 'quality', duration: 1600 });
+    if (!streamSrc || !full.hasAttribute('data-video')) return;
+    // Switch in place: same position, same play state.
+    const time = media.currentTime, wasPlaying = !media.paused;
+    const next = lockedSource();
+    playingUrls.push(...next.revoke);
+    media.src = next.src;
+    media.addEventListener('loadedmetadata', () => { media.currentTime = time; if (wasPlaying) resume(); }, { once: true });
+  }
 
   if ('mediaSession' in navigator) {
     const handlers = {
@@ -867,12 +960,28 @@ export function createPlayer(app, root) {
    * under the cover (and the queue in its sheet).
    */
   const wide = matchMedia('(min-width: 1101px)');
+  // Video on a wide desktop ("theater"): the picture takes the big right area with its captions
+  // laid over it, and the title and queue sit in a narrow column on the left.
+  let arranged = '';
   function arrange() {
     const split = app.mode() === 'desktop' && wide.matches;
-    if (full.hasAttribute('data-split') === split && captionsPane.parentNode) return;
+    const theater = split && full.hasAttribute('data-video');
+    const layout = theater ? 'theater' : split ? 'split' : 'stack';
+    if (layout === arranged) return;
+    arranged = layout;
     full.toggleAttribute('data-split', split);
-    if (split) { right.replaceChildren(captionsPane); left.append(queueBox); }
-    else { stage.append(captionsPane); right.replaceChildren(queueBox); }
+    full.toggleAttribute('data-theater', theater);
+    if (theater) {
+      fullArt.append(captionsPane);
+      left.prepend(meta);
+      left.append(queueBox);
+      right.replaceChildren(stage);
+    } else {
+      if (!left.contains(stage)) left.prepend(stage);
+      stage.after(meta);
+      if (split) { right.replaceChildren(captionsPane); left.append(queueBox); }
+      else { stage.append(captionsPane); right.replaceChildren(queueBox); }
+    }
   }
   arrange();
   wide.addEventListener('change', () => { arrange(); if (expanded) { layoutCaptions(); refreshQueue(true); } });

@@ -196,6 +196,38 @@ const ko = {
   cancelTimer: '타이머 취소', loading: '불러오는 중…', back: '뒤로', returnToDLook: 'DLook으로 돌아가기',
 };
 
+// Library categories, age filter, credits, series and video quality.
+Object.assign(zhCN, {
+  novel: '小说', game: '游戏', ageFilter: '年龄指定', ageAllAges: '全年龄向', r15: 'R15', r18: 'R18', genreSection: '分类',
+  credits: '制作信息', creditAuthor: '作家', creditScenario: '剧本', creditIllust: '插画', creditVoice: '声优', creditMusic: '音乐',
+  seriesAll: '查看全系列', seriesTitle: '系列作品', seriesEmpty: '没有该语言的作品', langAll: '全部语言', langJa: '日语', langHans: '简体中文', langHant: '繁體中文', langEn: 'English', langKo: '한국어', langOther: '其他语言',
+  quality: '清晰度', qualityAuto: '自动', qualityLocked: q => `已锁定 ${q}`, exitFullscreen: '退出全屏', played: '已播完',
+});
+Object.assign(zhTW, {
+  novel: '小說', game: '遊戲', ageFilter: '年齡指定', ageAllAges: '全年齡向', genreSection: '分類',
+  credits: '製作資訊', creditAuthor: '作家', creditScenario: '劇本', creditIllust: '插畫', creditVoice: '聲優', creditMusic: '音樂',
+  seriesAll: '查看全系列', seriesTitle: '系列作品', seriesEmpty: '沒有該語言的作品', langAll: '全部語言', langJa: '日語', langHans: '簡體中文', langHant: '繁體中文', langEn: 'English', langKo: '한국어', langOther: '其他語言', r15: 'R15', r18: 'R18',
+  quality: '畫質', qualityAuto: '自動', qualityLocked: q => `已鎖定 ${q}`, exitFullscreen: '離開全螢幕', played: '已播完',
+});
+Object.assign(en, {
+  novel: 'Novels', game: 'Games', ageFilter: 'Age rating', ageAllAges: 'All ages', r15: 'R15', r18: 'R18', genreSection: 'Genres',
+  credits: 'Credits', creditAuthor: 'Author', creditScenario: 'Scenario', creditIllust: 'Illustration', creditVoice: 'Voice', creditMusic: 'Music',
+  seriesAll: 'Show whole series', seriesTitle: 'Series', seriesEmpty: 'No works in this language', langAll: 'All languages', langJa: 'Japanese', langHans: 'Simplified Chinese', langHant: 'Traditional Chinese', langEn: 'English', langKo: 'Korean', langOther: 'Other languages',
+  quality: 'Quality', qualityAuto: 'Auto', qualityLocked: q => `Locked to ${q}`, exitFullscreen: 'Exit full screen', played: 'Finished',
+});
+Object.assign(ja, {
+  novel: 'ノベル', game: 'ゲーム', ageFilter: '年齢指定', ageAllAges: '全年齢', genreSection: 'ジャンル',
+  credits: 'クレジット', creditAuthor: '作家', creditScenario: 'シナリオ', creditIllust: 'イラスト', creditVoice: '声優', creditMusic: '音楽',
+  seriesAll: 'シリーズをすべて表示', seriesTitle: 'シリーズ作品', seriesEmpty: 'この言語の作品はありません', langAll: 'すべての言語', langJa: '日本語', langHans: '簡体中文', langHant: '繁体中文', langEn: '英語', langKo: '韓国語', langOther: 'その他の言語',
+  quality: '画質', qualityAuto: '自動', qualityLocked: q => `${q} に固定`, exitFullscreen: '全画面を終了', played: '再生済み',
+});
+Object.assign(ko, {
+  novel: '소설', game: '게임', ageFilter: '연령 등급', ageAllAges: '전연령', genreSection: '장르',
+  credits: '제작 정보', creditAuthor: '작가', creditScenario: '시나리오', creditIllust: '일러스트', creditVoice: '성우', creditMusic: '음악',
+  seriesAll: '시리즈 전체 보기', seriesTitle: '시리즈 작품', seriesEmpty: '이 언어의 작품이 없습니다', langAll: '모든 언어', langJa: '일본어', langHans: '중국어(간체)', langHant: '중국어(번체)', langEn: '영어', langKo: '한국어', langOther: '기타 언어',
+  quality: '화질', qualityAuto: '자동', qualityLocked: q => `${q} 고정`, exitFullscreen: '전체 화면 종료', played: '재생 완료',
+});
+
 const dictionaries = { 'zh-cn': zhCN, zh: zhCN, 'zh-tw': zhTW, 'zh-hk': zhTW, ja, en, ko };
 let current = en;
 let language = 'en';

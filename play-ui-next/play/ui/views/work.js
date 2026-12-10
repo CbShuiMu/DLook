@@ -7,16 +7,29 @@ import { t, localized, lang } from '../../core/i18n.js';
 import * as kit from '../kit.js';
 import * as prefs from '../../core/prefs.js';
 import { page } from '../page.js';
-import { coverImage } from '../cards.js';
+import { coverImage, workRow } from '../cards.js';
 import * as api from '../../data/api.js';
 import { PLAY } from '../../core/http.js';
 import * as source from '../../data/source.js';
 import * as offline from '../../data/offline.js';
 import * as covers from '../../data/covers.js';
 import * as userCaptions from '../../data/user-captions.js';
-import { workTitle, circleOf, authorNames, voiceNames, categoryOf, kindIcon, listsContaining } from '../state.js';
+import * as progress from '../../data/progress.js';
+import { workTitle, circleOf, authorNames, voiceNames, creditsOf, categoryOf, readable, kindIcon, listsContaining } from '../state.js';
 
-const kindIcons = { folder: 'folder', audio: 'headphones', video: 'film', image: 'photo', pdf: 'doc', text: 'doc', vtt: 'captions', html: 'globe', epub: 'book', other: 'doc' };
+const kindIcons = { folder: 'folder', audio: 'headphones', video: 'film', image: 'photo', pdf: 'doc', text: 'doc', vtt: 'captions', html: 'globe', epub: 'book', other: 'doc',
+  ebook_fixed: 'book', ebook_webtoon: 'book', ebook_voicecomic: 'book', voicecomic: 'book', voicecomic_v2: 'book' };
+// E-books (comipo / Linku: fixed-layout, webtoon, voice comics, reflowable EPUB) open in DLsite
+// Play's book viewer at /work/:workno/viewer/:path, not the file viewer at /view/ (blank for them).
+const BOOK_KINDS = ['ebook_fixed', 'ebook_webtoon', 'ebook_voicecomic', 'voicecomic', 'voicecomic_v2', 'epub', 'epub_reflowable'];
+// Store language codes → the language filter of the series sheet. Chinese shows both scripts.
+const LANGUAGES = [
+  { value: 'ja', label: 'langJa', codes: ['JPN'] },
+  { value: 'hans', label: 'langHans', codes: ['CHI_HANS', 'CHI_HANT', 'CHI'] },
+  { value: 'hant', label: 'langHant', codes: ['CHI_HANT'] },
+  { value: 'en', label: 'langEn', codes: ['ENG'] },
+  { value: 'ko', label: 'langKo', codes: ['KO_KR'] },
+];
 
 export async function create(app, route) {
   const { state } = app;
@@ -39,10 +52,11 @@ export async function create(app, route) {
   const circleNode = h('div', { class: 'work-circle' });
   const castNode = h('div', { class: 'work-cast' });
   const metaNode = h('div', { class: 'work-meta' });
+  const seriesNode = h('div', { class: 'work-series' });
   const primary = h('div', { class: 'primary-actions' });
   const offlineLine = h('div', { class: 'offline-line', role: 'status' });
   const hero = h('section', { class: 'hero' }, heroBackdrop, heroCover,
-    h('div', { class: 'hero-text' }, titleNode, circleNode, castNode, metaNode, primary, offlineLine));
+    h('div', { class: 'hero-text' }, titleNode, circleNode, seriesNode, castNode, metaNode, primary, offlineLine));
   const crumbs = h('nav', { class: 'crumbs', 'aria-label': t('files') });
   const fileList = h('ol', { class: 'files' });
   const filesSection = h('section', { class: 'files-section' }, h('div', { class: 'section-head' }, h('h2', { text: t('files') }), crumbs), fileList);
@@ -68,6 +82,9 @@ export async function create(app, route) {
       h('span', { class: 'fact mono', text: workno }),
     ];
     clear(metaNode, ...facts);
+    const series = work?.series ?? light?.series;
+    clear(seriesNode, series?.id ? h('button', { type: 'button', class: 'series-button', title: t('seriesAll'), onclick: () => openSeries(series) },
+      icon('series'), h('span', { class: 'series-label', text: t('series') }), h('strong', { text: series.name || series.id })) : null);
     const image = work?.image ?? info?.images?.main;
     if (image && !heroCover.firstChild) {
       const img = coverImage(image, { eager: true });
@@ -90,7 +107,7 @@ export async function create(app, route) {
     const category = light ? categoryOf(light) : info ? categoryOf(api.normalize({ workno, ...info })) : 'other';
     const activity = state.get('activity')?.get(workno);
     const resume = activity && Number(activity.progress_percentage) > 0 && Number(activity.progress_percentage) < 100 && activity.last_unit_key;
-    if (category === 'comic') return { text: resume ? t('resumeRead') : t('read'), icon: 'book', category, resume };
+    if (readable(category)) return { text: resume ? t('resumeRead') : t('read'), icon: 'book', category, resume };
     if (category === 'video') return { text: resume ? t('resumeWatch') : t('watch'), icon: 'playFill', category, resume };
     if (category === 'audio') return { text: resume ? t('resume') : t('listen'), icon: 'playFill', category, resume };
     return { text: t('open'), icon: 'forward', category, resume };
@@ -146,7 +163,7 @@ export async function create(app, route) {
     const nodes = flatten(tree);
     const activity = state.get('activity')?.get(workno);
     const last = activity?.last_unit_key && nodes.find(file => file.hashname === activity.last_unit_key);
-    const target = last ?? nodes.find(file => file.kind === 'image' || file.kind === 'pdf') ?? nodes.find(file => file.kind !== 'folder');
+    const target = last ?? nodes.find(file => file.kind === 'image' || file.kind === 'pdf' || BOOK_KINDS.includes(file.kind)) ?? nodes.find(file => file.kind !== 'folder');
     if (target) openFile(target);
     else app.go(`/work/${workno}/tree`);
   }
@@ -331,12 +348,17 @@ export async function create(app, route) {
       const isMedia = file.kind === 'audio' || file.kind === 'video';
       const isPlaying = playing?.workno === workno && playing.path === file.path;
       const duration = Number(file.playfile?.[file.kind]?.duration ?? file.playfile?.[file.kind]?.optimized?.duration);
+      const unit = isMedia ? unitProgress.get(file.hashname) : null;
+      const ratio = unit ? (unit.completed ? 1 : Math.min(1, Number(unit.position) / (Number(unit.total) || duration || Infinity))) : 0;
       const row = h('li', { class: `file kind-${file.kind}`, 'data-playing': isPlaying ? '' : undefined },
         h('button', { type: 'button', class: 'file-main', onclick: () => openFile(file) },
           h('span', { class: 'file-icon' }, icon(kindIcons[file.kind] ?? 'doc'), isPlaying ? h('span', { class: 'eq', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')) : null),
           h('span', { class: 'file-name' }, h('strong', { text: file.name.replace(/\.[a-z0-9]{2,5}$/i, '') }),
             h('small', { text: file.kind === 'folder' ? t('items', countFiles(file)) : [file.name.split('.').pop()?.toUpperCase(), Number.isFinite(duration) ? formatTime(duration) : null].filter(Boolean).join(' · ') })),
           saved.has(file.path) ? h('span', { class: 'file-saved', title: t('saved') }, icon('downloaded')) : null,
+          // Remembered position, like DLsite Play's file list: a bar, and a tick once finished.
+          unit && (ratio > 0 || unit.completed) ? h('span', { class: 'file-progress', 'data-done': unit.completed || ratio >= .98 ? '' : undefined, title: unit.completed ? t('played') : `${Math.round(ratio * 100)}%` },
+            h('i', { vars: { '--p': `${Math.round(ratio * 1000) / 10}%` } }), unit.completed || ratio >= .98 ? icon('check') : null) : null,
           file.kind === 'folder' ? icon('forward', 'chevron') : null),
         hasFileMenu(file) ? kit.iconButton('more', t('more'), (e, b) => fileMenu(b, file), { size: 'sm', className: 'file-add', tone: 'soft' }) : null);
       return row;
@@ -346,6 +368,19 @@ export async function create(app, route) {
     kit.stagger(fileList.children, { step: 12, max: 12, distance: 6 });
   }
   const countFiles = file => flatten(file.children ?? []).length;
+
+  /* ---------------- remembered positions (per track) */
+  let unitProgress = new Map(), progressTimer = 0;
+  async function loadProgress() {
+    const data = await progress.activity(workno);
+    const units = data?.unit_progress;
+    const list = Array.isArray(units) ? units : units && typeof units === 'object' ? Object.entries(units).map(([key, unit]) => ({ key, ...unit })) : [];
+    unitProgress = new Map(list.filter(unit => unit?.key).map(unit => [unit.key, unit]));
+    if (unitProgress.size) paintFiles();
+  }
+  // Refreshed after playback pauses or moves on (the player reports the position then).
+  const refreshProgress = () => { clearTimeout(progressTimer); progressTimer = setTimeout(loadProgress, 1500); };
+  loadProgress();
   let offlineTracks = [];
   offline.get(workno).then(work => { offlineTracks = work?.tracks ?? []; paintFiles(); });
 
@@ -373,6 +408,10 @@ export async function create(app, route) {
     }
     // Images and PDFs open in the DLook reader; other types use the official viewer.
     // DLsite Play routes the whole file path as ONE segment (slashes encoded as %2F).
+    if (BOOK_KINDS.includes(file.kind)) {
+      app.go(`/work/${workno}/viewer/${encodeURIComponent(file.path)}`);
+      return;
+    }
     const href = `/work/${workno}/view/${encodeURIComponent(file.path)}`;
     // The view route decides: DLook reader (images/PDF), DLook text page, or the official viewer.
     app.go(href);
@@ -453,22 +492,79 @@ export async function create(app, route) {
     ];
   }
 
+  /* ---------------- series */
+  /**
+   * The works of this series in the library. Works sold per language (originals and their
+   * translations) would otherwise all sit together; a language row narrows them down, and
+   * Chinese shows simplified and traditional together (some works only have one of them).
+   */
+  async function openSeries(series) {
+    const owned = (state.get('library')?.works ?? []).filter(work => work.series?.id === series.id);
+    if (!owned.some(work => work.workno === workno) && (light ?? info)) owned.push(light ?? api.normalize({ workno, ...info }));
+    owned.sort((a, b) => (a.released || 0) - (b.released || 0) || a.workno.localeCompare(b.workno));
+    const panel = kit.sheet({ title: series.name || t('seriesTitle'), className: 'series-sheet' });
+    const langRow = h('div', { class: 'series-langs', role: 'radiogroup', 'aria-label': t('langAll') });
+    const list = h('div', { class: 'rows series-list' });
+    const count = h('p', { class: 'series-count', text: t('count', owned.length) });
+    panel.body.append(count, langRow, list);
+    panel.body.addEventListener('click', event => { if (event.target.closest('a[href]')) panel.close(null); });
+    let languages = {}, chosen = 'all';
+    const codeOf = work => languages[work.workno];
+    const matches = (work, value) => value === 'all' || (LANGUAGES.find(item => item.value === value)?.codes.includes(codeOf(work)) ??
+      (value === 'other' && codeOf(work) && !LANGUAGES.some(item => item.codes.includes(codeOf(work)))));
+    function paint() {
+      const shown = owned.filter(work => matches(work, chosen));
+      const activity = state.get('activity') ?? new Map();
+      clear(list, shown.length ? shown.map(work => workRow(work, { activity: activity.get(work.workno) })) : kit.emptyState('search', t('seriesEmpty')));
+      for (const button of langRow.children) button.setAttribute('aria-checked', String(button.dataset.value === chosen));
+      count.textContent = chosen === 'all' ? t('count', owned.length) : `${t('count', shown.length)} / ${owned.length}`;
+    }
+    function paintLanguages() {
+      const options = [{ value: 'all', label: 'langAll' }, ...LANGUAGES, { value: 'other', label: 'langOther' }]
+        .filter(item => item.value === 'all' || owned.some(work => matches(work, item.value)));
+      clear(langRow, options.length > 2 ? options.map(item => h('button', { type: 'button', role: 'radio', class: 'chip', dataset: { value: item.value },
+        onclick: () => { chosen = item.value; paint(); } }, h('span', { class: 'chip-label', text: t(item.label) }),
+      h('span', { class: 'chip-count', text: item.value === 'all' ? '' : String(owned.filter(work => matches(work, item.value)).length) }))) : null);
+    }
+    paint();
+    if (owned.length > 1) {
+      langRow.append(kit.spinner('sm'));
+      languages = await api.storeLanguages(owned.map(work => work.workno)).catch(() => ({}));
+      paintLanguages();
+      // Start on the language of the work being viewed when the series mixes languages.
+      const mine = languages[workno];
+      const own = mine?.startsWith('CHI') ? LANGUAGES[1] : LANGUAGES.find(item => item.codes[0] === mine);
+      if (own && langRow.children.length > 2) chosen = own.value;
+      paint();
+    }
+  }
+
   /* ---------------- details */
   function paintDetails() {
     if (!info) { detailsSection.hidden = true; return; }
     detailsSection.hidden = false;
     const work = api.normalize({ workno, ...info });
+    const credits = creditsOf(work);
+    const people = (names, base) => names.length ? names.map(name => h('a', { href: `${base}/${encodeURIComponent(name)}`, class: 'link', text: name })) : null;
+    const circle = circleOf(work)?.name;
+    const voices = voiceNames(work).length ? voiceNames(work) : voiceNames(light);
+    // Every credit links to the library filtered by that person (circle / staff → author pages).
     const rows = [
-      [t('circle'), circleOf(work)?.name],
-      [t('authors'), authorNames(work).join(' / ')],
-      [t('cast'), (voiceNames(work).length ? voiceNames(work) : voiceNames(light)).join(' / ')],
+      [t('circle'), circle ? people([circle], '/library/author') : null],
+      [t('creditAuthor'), people(credits.author.length ? credits.author : work.workno.startsWith('BJ') ? authorNames(work) : [], '/library/author')],
+      [t('creditScenario'), people(credits.scenario, '/library/author')],
+      [t('creditIllust'), people(credits.illust, '/library/author')],
+      [t('creditVoice'), people(voices, '/library/voice')],
+      [t('creditMusic'), people(credits.music, '/library/author')],
+      [t('series'), (work.series ?? light?.series)?.id ? [h('button', { type: 'button', class: 'link', text: (work.series ?? light.series).name || (work.series ?? light.series).id, onclick: () => openSeries(work.series ?? light.series) })] : null],
       [t('release'), work.released ? new Date(work.released).toLocaleDateString(lang()) : null],
       [t('purchasedOn'), light?.purchased ? new Date(light.purchased).toLocaleDateString(lang()) : null],
       [t('type'), [info.work_type, info.file_type].filter(Boolean).join(' · ')],
       [t('fileSize'), info.pc_file_size ? formatBytes(info.pc_file_size) : null],
     ].filter(([, value]) => value);
     clear(detailsSection, h('div', { class: 'section-head' }, h('h2', { text: t('details') })),
-      h('dl', { class: 'facts' }, rows.map(([label, value]) => [h('dt', { text: label }), h('dd', { text: value })])));
+      h('dl', { class: 'facts' }, rows.map(([label, value]) => [h('dt', { text: label }),
+        Array.isArray(value) ? h('dd', { class: 'credit-links' }, value.flatMap((link, index) => index ? [h('span', { class: 'credit-sep', text: ' / ' }), link] : [link])) : h('dd', { text: value })])));
   }
 
   /** A browsable tree built from the offline copy's tracks. */
@@ -509,8 +605,8 @@ export async function create(app, route) {
     state.on('mylist', paintHeart),
     state.on('activity', paintPrimary),
     state.on('library', () => { light = state.findWork(workno) ?? light; paintHero(); paintDetails(); }),
-    app.player.on('state', () => { paintPrimary(); paintFiles(); }),
-    app.player.on('change', () => { paintPrimary(); paintFiles(); }),
+    app.player.on('state', () => { paintPrimary(); paintFiles(); if (app.player.current()?.workno === workno && !app.player.current().playing) refreshProgress(); }),
+    app.player.on('change', () => { paintPrimary(); paintFiles(); refreshProgress(); }),
     offOffline,
   ];
   /*
@@ -564,6 +660,6 @@ export async function create(app, route) {
       paintFiles();
       scrollWithin(scroller, filesSection, { block: 'nearest', behavior: kit.reducedMotion.matches ? 'auto' : 'smooth' });
     },
-    destroy() { unsubscribe.forEach(off => off()); },
+    destroy() { clearTimeout(progressTimer); unsubscribe.forEach(off => off()); },
   };
 }
