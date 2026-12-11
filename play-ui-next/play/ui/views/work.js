@@ -21,7 +21,11 @@ const kindIcons = { folder: 'folder', audio: 'headphones', video: 'film', image:
   ebook_fixed: 'book', ebook_webtoon: 'book', ebook_voicecomic: 'book', voicecomic: 'book', voicecomic_v2: 'book' };
 // E-books (comipo / Linku: fixed-layout, webtoon, voice comics, reflowable EPUB) open in DLsite
 // Play's book viewer at /work/:workno/viewer/:path, not the file viewer at /view/ (blank for them).
-const BOOK_KINDS = ['ebook_fixed', 'ebook_webtoon', 'ebook_voicecomic', 'voicecomic', 'voicecomic_v2', 'epub', 'epub_reflowable'];
+const BOOK_KINDS = ['ebook_fixed', 'ebook_webtoon', 'ebook_voicecomic', 'voicecomic_v2', 'epub_reflowable', 'epub'];
+// Reflowable EPUB (comipo novels) and HTML voice comics have no route of their own: DLsite Play
+// opens them from its file list in a separate viewer window after a DRM key exchange. DLook
+// hands those over to the official work page, where one click on the file opens that viewer.
+const OFFICIAL_ONLY = ['epub_reflowable', 'epub', 'voicecomic'];
 // Store language codes → the language filter of the series sheet. Chinese shows both scripts.
 const LANGUAGES = [
   { value: 'ja', label: 'langJa', codes: ['JPN'] },
@@ -110,6 +114,7 @@ export async function create(app, route) {
     if (readable(category)) return { text: resume ? t('resumeRead') : t('read'), icon: 'book', category, resume };
     if (category === 'video') return { text: resume ? t('resumeWatch') : t('watch'), icon: 'playFill', category, resume };
     if (category === 'audio') return { text: resume ? t('resume') : t('listen'), icon: 'playFill', category, resume };
+    if (notPlayable()) return { text: t('zipDownload'), icon: 'download', category, resume: false, download: true };
     return { text: t('open'), icon: 'forward', category, resume };
   }
 
@@ -140,6 +145,7 @@ export async function create(app, route) {
     const playing = app.player.current();
     if (playing?.workno === workno) { app.player.toggle(); return; }
     const label = primaryLabel();
+    if (label.download) { downloadZip(); return; }
     if (label.category === 'audio' || label.category === 'video') {
       const activity = state.get('activity')?.get(workno);
       const select = label.resume ? { key: activity.last_unit_key } : undefined;
@@ -326,8 +332,15 @@ export async function create(app, route) {
       parts.map((part, index) => [h('span', { class: 'crumb-sep', 'aria-hidden': 'true' }, icon('forward')),
         h('a', { href: `/work/${workno}/tree/${parts.slice(0, index + 1).map(encodeURIComponent).join('/')}`, class: 'crumb', 'aria-current': index === parts.length - 1 ? 'page' : undefined, text: part })]));
   }
+  // Games and software (playable: false) have no file list on Play; offer the download instead.
+  const notPlayable = () => (light ?? (info ? { playable: info.playable !== false } : null))?.playable === false;
   function paintFiles() {
     paintCrumbs();
+    if (notPlayable() && !offlineTracks.length) {
+      clear(fileList, h('li', {}, kit.emptyState(kindIcon(categoryOf(light ?? api.normalize({ workno, ...info }))), t('notPlayable'), t('notPlayableHint'),
+        info?.downloadable === false ? null : kit.pill('download', info?.pc_file_size ? `${t('zipDownload')} · ${formatBytes(info.pc_file_size)}` : t('zipDownload'), downloadZip, { tone: 'soft' }))));
+      return;
+    }
     const denied = [401, 402, 403].includes(treeError?.status);
     if (treeError && offlineTracks.length) {
       // No online access (offline, or the account lost the entitlement): browse the saved copy.
@@ -354,11 +367,12 @@ export async function create(app, route) {
         h('button', { type: 'button', class: 'file-main', onclick: () => openFile(file) },
           h('span', { class: 'file-icon' }, icon(kindIcons[file.kind] ?? 'doc'), isPlaying ? h('span', { class: 'eq', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')) : null),
           h('span', { class: 'file-name' }, h('strong', { text: file.name.replace(/\.[a-z0-9]{2,5}$/i, '') }),
-            h('small', { text: file.kind === 'folder' ? t('items', countFiles(file)) : [file.name.split('.').pop()?.toUpperCase(), Number.isFinite(duration) ? formatTime(duration) : null].filter(Boolean).join(' · ') })),
+            h('small', { class: 'file-sub' }, h('span', { text: file.kind === 'folder' ? t('items', countFiles(file)) : [file.name.split('.').pop()?.toUpperCase(), Number.isFinite(duration) ? formatTime(duration) : null].filter(Boolean).join(' · ') }),
+              // Remembered position, like DLsite Play's file list: a bar on the format line (so the
+              // name keeps the full width), and a tick once finished.
+              unit && (ratio > 0 || unit.completed) ? h('span', { class: 'file-progress', 'data-done': unit.completed || ratio >= .98 ? '' : undefined, title: unit.completed ? t('played') : `${Math.round(ratio * 100)}%` },
+                h('i', { vars: { '--p': `${Math.round(ratio * 1000) / 10}%` } }), unit.completed || ratio >= .98 ? icon('check') : null) : null)),
           saved.has(file.path) ? h('span', { class: 'file-saved', title: t('saved') }, icon('downloaded')) : null,
-          // Remembered position, like DLsite Play's file list: a bar, and a tick once finished.
-          unit && (ratio > 0 || unit.completed) ? h('span', { class: 'file-progress', 'data-done': unit.completed || ratio >= .98 ? '' : undefined, title: unit.completed ? t('played') : `${Math.round(ratio * 100)}%` },
-            h('i', { vars: { '--p': `${Math.round(ratio * 1000) / 10}%` } }), unit.completed || ratio >= .98 ? icon('check') : null) : null,
           file.kind === 'folder' ? icon('forward', 'chevron') : null),
         hasFileMenu(file) ? kit.iconButton('more', t('more'), (e, b) => fileMenu(b, file), { size: 'sm', className: 'file-add', tone: 'soft' }) : null);
       return row;
@@ -408,6 +422,11 @@ export async function create(app, route) {
     }
     // Images and PDFs open in the DLook reader; other types use the official viewer.
     // DLsite Play routes the whole file path as ONE segment (slashes encoded as %2F).
+    if (OFFICIAL_ONLY.includes(file.kind)) {
+      openOfficial(`/work/${workno}`);
+      kit.toast(t('openOfficialReader'), { icon: 'book', duration: 4200 });
+      return;
+    }
     if (BOOK_KINDS.includes(file.kind)) {
       app.go(`/work/${workno}/viewer/${encodeURIComponent(file.path)}`);
       return;
@@ -499,37 +518,60 @@ export async function create(app, route) {
    * Chinese shows simplified and traditional together (some works only have one of them).
    */
   async function openSeries(series) {
-    const owned = (state.get('library')?.works ?? []).filter(work => work.series?.id === series.id);
-    if (!owned.some(work => work.workno === workno) && (light ?? info)) owned.push(light ?? api.normalize({ workno, ...info }));
-    owned.sort((a, b) => (a.released || 0) - (b.released || 0) || a.workno.localeCompare(b.workno));
+    const library = new Map((state.get('library')?.works ?? []).map(work => [work.workno, work]));
     const panel = kit.sheet({ title: series.name || t('seriesTitle'), className: 'series-sheet' });
     const langRow = h('div', { class: 'series-langs', role: 'radiogroup', 'aria-label': t('langAll') });
-    const list = h('div', { class: 'rows series-list' });
-    const count = h('p', { class: 'series-count', text: t('count', owned.length) });
+    const list = h('div', { class: 'rows series-list' }, kit.spinner());
+    const count = h('p', { class: 'series-count' });
     panel.body.append(count, langRow, list);
     panel.body.addEventListener('click', event => { if (event.target.closest('a[href]')) panel.close(null); });
+    // The whole series from DLsite Play (bought or not); the library alone when that fails.
+    const data = await api.seriesWorks(workno).catch(() => null);
+    let entries = Array.isArray(data?.works) && data.works.length
+      ? data.works.map(item => {
+        const owned = library.get(item.workno);
+        return owned ? { work: owned, owned: true } : {
+          owned: Boolean(item.readable),
+          work: { workno: item.workno, name: item.name ?? {}, type: item.work_type, age: item.age, image: item.work_thumbnail_url, thumb: item.work_thumbnail_url,
+            released: Date.parse(item.release_date) || 0, maker: item.author_name ? { name: { ja_JP: item.author_name } } : null },
+        };
+      })
+      : [...library.values()].filter(work => work.series?.id === series.id).map(work => ({ work, owned: true }));
+    if (!entries.some(entry => entry.work.workno === workno) && (light ?? info)) entries.push({ work: light ?? api.normalize({ workno, ...info }), owned: true });
+    entries.sort((a, b) => (a.work.released || 0) - (b.work.released || 0) || a.work.workno.localeCompare(b.work.workno));
     let languages = {}, chosen = 'all';
     const codeOf = work => languages[work.workno];
     const matches = (work, value) => value === 'all' || (LANGUAGES.find(item => item.value === value)?.codes.includes(codeOf(work)) ??
       (value === 'other' && codeOf(work) && !LANGUAGES.some(item => item.codes.includes(codeOf(work)))));
+    function row({ work, owned }) {
+      const activity = state.get('activity')?.get(work.workno);
+      if (owned) return workRow(work, { activity });
+      // Not bought: the store page, marked so the gaps in the series are easy to spot.
+      const link = workRow(work, { href: storeLink(work.workno), trailing: h('span', { class: 'not-owned', text: t('notOwned') }) });
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.setAttribute('data-not-owned', '');
+      return link;
+    }
     function paint() {
-      const shown = owned.filter(work => matches(work, chosen));
-      const activity = state.get('activity') ?? new Map();
-      clear(list, shown.length ? shown.map(work => workRow(work, { activity: activity.get(work.workno) })) : kit.emptyState('search', t('seriesEmpty')));
+      const shown = entries.filter(entry => matches(entry.work, chosen));
+      clear(list, shown.length ? shown.map(row) : kit.emptyState('search', t('seriesEmpty')));
       for (const button of langRow.children) button.setAttribute('aria-checked', String(button.dataset.value === chosen));
-      count.textContent = chosen === 'all' ? t('count', owned.length) : `${t('count', shown.length)} / ${owned.length}`;
+      const owned = shown.filter(entry => entry.owned).length;
+      count.textContent = `${t('count', shown.length)} · ${owned} / ${shown.length}`;
     }
     function paintLanguages() {
       const options = [{ value: 'all', label: 'langAll' }, ...LANGUAGES, { value: 'other', label: 'langOther' }]
-        .filter(item => item.value === 'all' || owned.some(work => matches(work, item.value)));
+        .filter(item => item.value === 'all' || entries.some(entry => matches(entry.work, item.value)));
       clear(langRow, options.length > 2 ? options.map(item => h('button', { type: 'button', role: 'radio', class: 'chip', dataset: { value: item.value },
         onclick: () => { chosen = item.value; paint(); } }, h('span', { class: 'chip-label', text: t(item.label) }),
-      h('span', { class: 'chip-count', text: item.value === 'all' ? '' : String(owned.filter(work => matches(work, item.value)).length) }))) : null);
+      h('span', { class: 'chip-count', text: item.value === 'all' ? '' : String(entries.filter(entry => matches(entry.work, item.value)).length) }))) : null);
     }
     paint();
-    if (owned.length > 1) {
+    if (entries.length > 1) {
       langRow.append(kit.spinner('sm'));
-      languages = await api.storeLanguages(owned.map(work => work.workno)).catch(() => ({}));
+      languages = await api.storeLanguages(entries.map(entry => entry.work.workno)).catch(() => ({}));
+      if (!panel.root.isConnected) return;
       paintLanguages();
       // Start on the language of the work being viewed when the series mixes languages.
       const mine = languages[workno];
@@ -564,7 +606,26 @@ export async function create(app, route) {
     ].filter(([, value]) => value);
     clear(detailsSection, h('div', { class: 'section-head' }, h('h2', { text: t('details') })),
       h('dl', { class: 'facts' }, rows.map(([label, value]) => [h('dt', { text: label }),
-        Array.isArray(value) ? h('dd', { class: 'credit-links' }, value.flatMap((link, index) => index ? [h('span', { class: 'credit-sep', text: ' / ' }), link] : [link])) : h('dd', { text: value })])));
+        Array.isArray(value) ? h('dd', { class: 'credit-links' }, value.flatMap((link, index) => index ? [h('span', { class: 'credit-sep', text: ' / ' }), link] : [link])) : h('dd', { text: value })])),
+      tagsBox);
+    paintTags(work.genres?.length ? work.genres : light?.genres ?? []);
+  }
+  /* Genre tags: each opens the library filtered by that tag (`/?genre=ID`, as on DLsite Play). */
+  const tagsBox = h('div', { class: 'work-tags', hidden: true });
+  let tagsKey = '';
+  async function paintTags(ids) {
+    const key = ids.join(',');
+    if (key === tagsKey) return;
+    tagsKey = key;
+    if (!ids.length) { tagsBox.hidden = true; return; }
+    try {
+      const { genres } = await api.genres(ids);
+      if (key !== tagsKey) return;
+      const tags = ids.map(id => genres.get(Number(id))).filter(Boolean);
+      tagsBox.hidden = !tags.length;
+      clear(tagsBox, h('h3', { class: 'work-tags-title', text: t('tags') }),
+        h('div', { class: 'work-tag-list' }, tags.map(genre => h('a', { class: 'work-tag', href: `/?dlook-tag=${genre.id}`, text: localized(genre.name) }))));
+    } catch { if (key === tagsKey) { tagsKey = ''; tagsBox.hidden = true; } }
   }
 
   /** A browsable tree built from the offline copy's tracks. */
@@ -586,6 +647,7 @@ export async function create(app, route) {
   /* ---------------- loading */
   async function loadTree(force = false) {
     treeError = null;
+    if (notPlayable()) { paintFiles(); return; }
     if (force) { tree = null; paintFiles(); }
     try {
       tree = source.fileTree(await source.manifest(workno, { force }));
@@ -595,7 +657,7 @@ export async function create(app, route) {
     paintFiles();
   }
   api.work(workno, { onUpdate: value => { info = value; paintHero(); paintDetails(); } })
-    .then(value => { info = value; if (!light && value) light = null; paintHero(); paintDetails(); })
+    .then(value => { info = value; if (!light && value) light = null; paintHero(); paintDetails(); if (notPlayable()) paintFiles(); })
     .catch(() => { paintHero(); });
   paintHero();
   paintFiles();
@@ -658,7 +720,10 @@ export async function create(app, route) {
       folder = next.params.folder ?? '';
       route = next;
       paintFiles();
-      scrollWithin(scroller, filesSection, { block: 'nearest', behavior: kit.reducedMotion.matches ? 'auto' : 'smooth' });
+      // Open a folder at its first file: only scroll up when the list's top is out of view.
+      if (filesSection.getBoundingClientRect().top < scroller.getBoundingClientRect().top) {
+        scrollWithin(scroller, filesSection, { block: 'start', behavior: kit.reducedMotion.matches ? 'auto' : 'smooth' });
+      }
     },
     destroy() { clearTimeout(progressTimer); unsubscribe.forEach(off => off()); },
   };

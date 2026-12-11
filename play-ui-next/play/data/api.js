@@ -258,6 +258,16 @@ export const createCollection = (kind, title) => mutate(kind, () => api(lists(ki
 export const renameCollection = (kind, id, title) => mutate(kind, () => api(`${lists(kind)}/${encodeURIComponent(id)}`, { method: 'PUT', body: { title } }));
 export const deleteCollection = (kind, id) => mutate(kind, () => api(`${lists(kind)}/${encodeURIComponent(id)}`, { method: 'DELETE' }));
 export const addToMylist = (id, workno) => mutate('mylist', () => api(`/api/mylists/${encodeURIComponent(id)}/works`, { method: 'POST', body: { workno } }));
+/** Adds many works to a list in one request (DLsite Play's multi-select, POST …/works/bulk). */
+export async function addManyToMylist(id, worknos) {
+  for (const batch of chunk(worknos, 500)) await api(`/api/mylists/${encodeURIComponent(id)}/works/bulk`, { method: 'POST', body: { worknos: batch } });
+  await kv.invalidate('collections:mylist');
+}
+/** Marks works as unwatched (0), in progress (1) or completed (2), 500 per request like the official app. */
+export async function setProgressStatus(worknos, status) {
+  for (const batch of chunk(worknos, 500)) await api('/api/reading_activities/status', { method: 'PUT', body: { worknos: batch, progress_status: status } });
+  await kv.invalidate('reading');
+}
 export const removeFromMylist = (id, workno) => mutate('mylist', () => api(`/api/mylists/${encodeURIComponent(id)}/works/${encodeURIComponent(workno)}`, { method: 'DELETE' }));
 export const reorderMylist = (id, order) => mutate('mylist', () => api(`/api/mylists/${encodeURIComponent(id)}/works`, { method: 'PUT', body: { new_order: order.join(',') } }));
 export const addToPlaylist = (id, track) => mutate('playlist', () => api(`/api/playlists/${encodeURIComponent(id)}/audios`, { method: 'POST', body: track }));
@@ -324,6 +334,18 @@ export async function genres(ids) {
     await kv.put('genres:v1', value);
   }
   return { genres: new Map(value.genres.map(genre => [genre.id, genre])), categories: value.categories.slice().sort((a, b) => a.sort - b.sort) };
+}
+
+/* ------------------------------------------------------------------ series */
+
+/**
+ * Every work of a work's series, bought or not (DLsite Play's own series list):
+ * { series: { title_id, name, total }, works: [{ workno, name, work_type, age, release_date,
+ * readable (owned), work_thumbnail_url, author_name, site_id }] }.
+ */
+export function seriesWorks(workno) {
+  if (!WORKNO.test(workno)) return Promise.resolve(null);
+  return kv.swr(`series:${workno}`, () => api('/api/v3/viewer/series', { params: { workno } }), { ttl: 6 * 3600000 });
 }
 
 /* ------------------------------------------------------------------ store languages */

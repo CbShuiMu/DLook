@@ -9,6 +9,7 @@ import { page } from '../page.js';
 import { workCard, workRow, personCard, skeletonGrid } from '../cards.js';
 import * as offline from '../../data/offline.js';
 import * as api from '../../data/api.js';
+import * as source from '../../data/source.js';
 import { workTitle, circleOf, authorNames, voiceNames, staffNames, categoryOf, searchText } from '../state.js';
 
 const CATEGORIES = [
@@ -100,6 +101,7 @@ export async function create(app, route) {
     const own = (work.genres ?? []).map(Number);
     return mode === 'all' ? [...ids].every(id => own.includes(id)) : own.some(id => ids.has(id));
   };
+  const selectButton = kit.iconButton('check', t('select'), () => setSelecting(!selecting), { tone: 'soft', className: 'select-toggle' });
   const moreButton = kit.iconButton('more', t('more'), (e, button) => openMore(button), { tone: 'soft' });
   const searchToggle = kit.iconButton('search', t('search'), () => { toolbar.toggleAttribute('data-search', !toolbar.hasAttribute('data-search')); if (toolbar.hasAttribute('data-search')) searchInput.focus(); }, { className: 'search-toggle', tone: 'soft' });
   const syncLine = h('div', { class: 'sync-line', role: 'status', hidden: true }, kit.spinner('sm'), h('span'));
@@ -113,6 +115,8 @@ export async function create(app, route) {
     sortButton.hidden = view !== 'works';
     layoutButton.hidden = view !== 'works';
     filterButton.hidden = view !== 'works';
+    selectButton.hidden = view !== 'works';
+    if (view !== 'works') setSelecting(false);
     toolbar.toggleAttribute('data-people', view !== 'works' && !isPerson);
   }
 
@@ -120,7 +124,7 @@ export async function create(app, route) {
   const scaffold = page(app, {
     title: titleText,
     back: isPerson || isHidden ? (params.view === 'voices' ? '/library/voice' : params.view === 'circles' ? '/library/author' : '/') : undefined,
-    actions: [searchToggle, layoutButton, filterButton, sortButton, moreButton],
+    actions: [searchToggle, selectButton, layoutButton, filterButton, sortButton, moreButton],
     toolbar,
     className: 'library',
   });
@@ -129,6 +133,137 @@ export async function create(app, route) {
   const results = h('div', { class: 'results' });
   const sentinel = h('div', { class: 'sentinel', 'aria-hidden': 'true' });
   content.append(shelf, results, sentinel);
+
+  /* ---------------- multi-select (DLsite Play's 「选择」): pick works, then act on all of them */
+  let selecting = false;
+  const selected = new Set();
+  const selectCount = h('strong', { class: 'select-count' });
+  const selectAllButton = h('button', { type: 'button', class: 'select-all', onclick: () => toggleAll() });
+  const selectActions = [
+    kit.pill('heart', t('addToList'), (e, b) => bulkLists(e.currentTarget ?? b), { tone: 'soft', className: 'select-action' }),
+    kit.pill('queue', t('addToPlaylist'), (e, b) => bulkPlaylists(e.currentTarget ?? b), { tone: 'soft', className: 'select-action' }),
+    kit.pill('check', t('changeStatus'), (e, b) => bulkStatus(e.currentTarget ?? b), { tone: 'soft', className: 'select-action' }),
+  ];
+  const selectBar = h('div', { class: 'select-bar glass', role: 'toolbar', 'aria-label': t('select'), hidden: true },
+    h('div', { class: 'select-info' }, kit.iconButton('close', t('cancel'), () => setSelecting(false), { size: 'sm', tone: 'soft' }), selectCount, selectAllButton),
+    h('div', { class: 'select-actions' }, selectActions));
+  node.append(selectBar);
+  function setSelecting(on) {
+    if (on === selecting) return;
+    selecting = on;
+    selected.clear();
+    node.toggleAttribute('data-selecting', on);
+    selectButton.setAttribute('aria-pressed', String(on));
+    selectBar.hidden = !on;
+    if (on) kit.animate(selectBar, [{ opacity: 0, transform: 'translate(-50%, 16px)' }, { opacity: 1, transform: 'translate(-50%, 0)' }], { duration: 260 });
+    paintSelection();
+  }
+  function paintSelection() {
+    const total = pending.length;
+    selectCount.textContent = t('selectedCount', selected.size);
+    const all = total > 0 && pending.every(work => selected.has(work.workno));
+    selectAllButton.textContent = all ? t('deselectAll') : t('selectAll');
+    for (const button of selectActions) button.disabled = !selected.size;
+    for (const card of results.querySelectorAll('[data-workno]')) card.toggleAttribute('data-selected', selected.has(card.dataset.workno));
+  }
+  function toggleAll() {
+    const all = pending.length > 0 && pending.every(work => selected.has(work.workno));
+    if (all) selected.clear(); else for (const work of pending) selected.add(work.workno);
+    paintSelection();
+  }
+  // While selecting, a tap on a card toggles it instead of opening the work (or playing it).
+  results.addEventListener('click', event => {
+    if (!selecting) return;
+    const card = event.target.closest('[data-workno]');
+    if (!card) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const workno = card.dataset.workno;
+    selected.has(workno) ? selected.delete(workno) : selected.add(workno);
+    paintSelection();
+  }, true);
+  const chosen = () => pending.filter(work => selected.has(work.workno));
+  async function bulkLists(anchor) {
+    const worknos = chosen().map(work => work.workno);
+    if (!worknos.length) return;
+    const lists = state.get('mylist') ?? await state.loadCollections('mylist').catch(() => []);
+    const add = async (id, title) => {
+      try {
+        await api.addManyToMylist(id, worknos);
+        await state.refreshCollections('mylist');
+        kit.toast(t('addedMany', worknos.length, title), { icon: 'heartFill' });
+        setSelecting(false);
+      } catch { kit.toast(t('updateFailed'), { icon: 'warning' }); }
+    };
+    kit.menu(anchor, [
+      ...(lists ?? []).map(list => ({ label: list.title, icon: 'folder', hint: Array.isArray(list.data) ? String(list.data.length) : undefined, onSelect: () => add(list.id, list.title) })),
+      lists?.length ? 'separator' : null,
+      { label: t('newMylist'), icon: 'plus', onSelect: async () => {
+        const name = await kit.promptDialog({ title: t('newMylist'), label: t('listName'), confirm: t('create') });
+        if (!name) return;
+        try {
+          const created = await api.createCollection('mylist', name);
+          if (created?.mylist_id) await add(created.mylist_id, name);
+        } catch { kit.toast(t('createFailed'), { icon: 'warning' }); }
+      } },
+    ], { title: t('chooseList'), align: 'start' });
+  }
+  /** Audio tracks of a work, in folder order (playlists hold tracks, not works). */
+  async function audioTracks(workno) {
+    const tracks = [];
+    const walk = nodes => { for (const item of nodes ?? []) item.kind === 'folder' ? walk(item.children) : item.kind === 'audio' && tracks.push(item.path); };
+    walk(source.fileTree(await source.manifest(workno)));
+    return tracks;
+  }
+  async function bulkPlaylists(anchor) {
+    const works = chosen().filter(work => categoryOf(work) === 'audio');
+    if (!works.length) { kit.toast(t('noAudioSelected'), { icon: 'warning' }); return; }
+    const lists = state.get('playlist') ?? await state.loadCollections('playlist').catch(() => []);
+    const add = async (id, title) => {
+      setSelecting(false);
+      kit.toast(t('collectingTracks', works.length), { icon: 'queue', duration: 4000 });
+      let added = 0, failed = 0;
+      for (const work of works) {
+        let tracks = [];
+        try { tracks = await audioTracks(work.workno); } catch { failed++; continue; }
+        // One request per track, in order, so the playlist keeps the works' track order.
+        for (const src of tracks) {
+          try { await api.addToPlaylist(id, { workno: work.workno, src }); added++; } catch { failed++; }
+        }
+      }
+      await state.refreshCollections('playlist');
+      kit.toast(failed ? `${t('addedTracks', added, title)} · ${t('failedCount', failed)}` : t('addedTracks', added, title), { icon: failed ? 'warning' : 'queue' });
+    };
+    kit.menu(anchor, [
+      { section: t('addToPlaylistHint', works.length) },
+      ...(lists ?? []).map(list => ({ label: list.title, icon: 'queue', onSelect: () => add(list.id, list.title) })),
+      lists?.length ? 'separator' : null,
+      { label: t('newPlaylist'), icon: 'plus', onSelect: async () => {
+        const name = await kit.promptDialog({ title: t('newPlaylist'), label: t('listName'), confirm: t('create') });
+        if (!name) return;
+        try {
+          const created = await api.createCollection('playlist', name);
+          if (created?.playlist_id) await add(created.playlist_id, name);
+        } catch { kit.toast(t('createFailed'), { icon: 'warning' }); }
+      } },
+    ], { title: t('addToPlaylist'), align: 'start' });
+  }
+  function bulkStatus(anchor) {
+    const worknos = chosen().map(work => work.workno);
+    if (!worknos.length) return;
+    const apply = async status => {
+      try {
+        await api.setProgressStatus(worknos, status);
+        await state.loadActivity({ force: true }).catch(() => {});
+        kit.toast(t('statusChanged', worknos.length));
+        setSelecting(false);
+      } catch { kit.toast(t('updateFailed'), { icon: 'warning' }); }
+    };
+    kit.menu(anchor, [
+      { label: t('markCompleted'), icon: 'check', onSelect: () => apply(2) },
+      { label: t('markUnwatched'), icon: 'eyeOff', onSelect: () => apply(0) },
+    ], { title: t('changeStatus'), align: 'start' });
+  }
 
   /* ---------------- menus */
   function openSort(anchor) {
@@ -271,6 +406,7 @@ export async function create(app, route) {
     const slice = pending.slice(rendered, rendered + BATCH);
     rendered += slice.length;
     const nodes = slice.map(build);
+    if (selecting) for (const item of nodes) if (item?.dataset?.workno) item.toggleAttribute('data-selected', selected.has(item.dataset.workno));
     container.append(...nodes);
   }
 
@@ -318,6 +454,7 @@ export async function create(app, route) {
         stopReveal = kit.reveal(container);
         more();
       }
+      if (selecting) paintSelection();
     } else {
       let groups = people(works, view);
       if (query) groups = groups.filter(([name]) => name.normalize('NFKC').toLowerCase().includes(query));
@@ -423,6 +560,22 @@ export async function create(app, route) {
       if (on) card.querySelector('.cover').append(h('span', { class: 'card-eq', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')));
     }
   }
+  /** `/?dlook-tag=ID` opens the library filtered by that genre. DLsite Play's own `?genre=` is ignored: the site adds it by itself to restore its last filter. */
+  let urlGenre = null;
+  function applyUrlGenre(url) {
+    if (isPerson || isHidden) return false;
+    const value = url?.searchParams?.get('dlook-tag') ?? null;
+    if (value === urlGenre) return false;
+    urlGenre = value;
+    const id = Number(value);
+    if (!value || !Number.isInteger(id) || id <= 0) return false;
+    selectedGenres = new Set([id]); selectedAges = new Set(); genreMode = 'all';
+    prefs.set('libraryCategory', 'all');
+    query = ''; searchInput.value = ''; search.removeAttribute('data-filled');
+    paintFilterButton();
+    return true;
+  }
+  applyUrlGenre(route.url);
   const sync = state.get('sync');
   syncLine.hidden = !sync.running;
   applyView();
@@ -448,12 +601,14 @@ export async function create(app, route) {
     focusSearch: () => { toolbar.setAttribute('data-search', ''); searchInput.focus(); },
     update(next) {
       if (!isPerson && !isHidden && ['works', 'circles', 'voices'].includes(next.params.view)) switchView(next.params.view);
+      if (applyUrlGenre(next.url)) { if (view !== 'works') switchView('works'); else render(); scroller.scrollTop = 0; }
     },
     show() {
       // Tapping a segment moves the thumb on the page being left; reset it to this page's view.
       if (!isPerson && !isHidden) viewSwitch.select(view);
       if (dirty) { dirty = false; render(); }
     },
+    hide() { setSelecting(false); },
     destroy() { stopReveal(); observer.disconnect(); unsubscribe.forEach(off => off()); },
   };
 }
