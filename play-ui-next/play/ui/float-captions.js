@@ -41,6 +41,9 @@ export function floatMode(media) {
   return null;
 }
 
+// The player's single-line captions setting also applies here: current line only, no previous / next.
+const singleLine = () => prefs.get('captionMode') === 'single';
+
 const THEME_VARS = ['--font', '--bg', '--bg-2', '--label', '--label-2', '--label-3', '--fill', '--fill-2', '--fill-3',
   '--separator', '--glass', '--glass-strong', '--accent', '--accent-2', '--accent-ink', '--accent-soft', '--spring', '--ease'];
 
@@ -54,6 +57,7 @@ export function createFloatCaptions({ media, frame, cues: getCues, info: getInfo
   let session = null;   // the open method's { tick, refresh, close }
 
   const setActive = next => { session = next; onState?.(Boolean(session)); };
+  prefs.onChange(name => { if (name === 'captionMode') session?.refresh(); });
 
   async function open() {
     if (!mode || session) return;
@@ -144,6 +148,8 @@ export function createFloatCaptions({ media, frame, cues: getCues, info: getInfo
     }
     function refresh() {
       theme();
+      const lineMode = singleLine() ? 'single' : 'lyrics';
+      if (pane.dataset.mode !== lineMode) { pane.dataset.mode = lineMode; if (lastCues) rerender(); }
       const { title: name, work: workName, cover: url } = getInfo();
       title.textContent = name || '';
       work.textContent = workName || '';
@@ -236,7 +242,8 @@ export function createFloatCaptions({ media, frame, cues: getCues, info: getInfo
       const index = cues.findIndex(cue => now >= cue.start && now < cue.end);
       const upcoming = index >= 0 ? cues[index + 1] : cues.find(cue => cue.start > now);
       const { title, work } = getInfo();
-      const key = `${index}|${upcoming?.start}|${Math.round((duration ? now / duration : 0) * W)}|${title}|${accent}|${image ? 1 : 0}|${!media.paused}`;
+      const single = singleLine();
+      const key = `${index}|${single}|${upcoming?.start}|${Math.round((duration ? now / duration : 0) * W)}|${title}|${accent}|${image ? 1 : 0}|${!media.paused}`;
       if (!force && key === lastKey) return;
       lastKey = key;
 
@@ -283,12 +290,13 @@ export function createFloatCaptions({ media, frame, cues: getCues, info: getInfo
       } else if (!cues.length) {
         blocks.push({ text: t('noCaptions'), size: 24, weight: 600, color: 'rgba(232,235,245,.5)' });
       }
-      if (upcoming) blocks.push({ text: upcoming.lines[0] ?? '', size: 21, weight: 600, color: 'rgba(232,235,245,.36)', gap: 14 });
+      const next = single ? null : upcoming;
+      if (next) blocks.push({ text: next.lines[0] ?? '', size: 21, weight: 600, color: 'rgba(232,235,245,.36)', gap: 14 });
       const laid = [];
       let total = 0;
       for (const block of blocks) {
         ctx.font = `${block.weight} ${block.size}px ${font}`;
-        const lines = wrap(ctx, block.text, W - 72).slice(0, block === blocks.at(-1) && upcoming ? 1 : 3);
+        const lines = wrap(ctx, block.text, W - 72).slice(0, block === blocks.at(-1) && next ? 1 : 3);
         const lineHeight = block.size * 1.3;
         laid.push({ ...block, lines, lineHeight });
         total += lines.length * lineHeight + (block.gap || 4);
@@ -634,6 +642,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg, #0
 .cue[aria-current="true"] { color: var(--label); }
 .cue p + p { margin-top: 2px; font-size: .74em; font-weight: 600; color: var(--label-2); }
 .fc-pane[data-browsing] .cue { transition: none; }
+.fc-pane[data-mode="single"] { overflow-y: hidden; touch-action: none; -webkit-mask: none; mask: none; }
+.fc-pane[data-mode="single"] .cue:not([aria-current="true"]),
+.fc-pane[data-mode="single"] .fc-out[data-gap] .cue { visibility: hidden; opacity: 0; }
+.fc-pane[data-mode="single"] .fc-out:not([data-gap]) .cue[aria-current="true"] { transform: none; opacity: 1; }
 .fc-empty { display: none; margin: 0; position: absolute; inset: 0; place-content: center; text-align: center; color: var(--label-3); font-weight: 600; font-size: 14px; }
 .fc[data-empty] .fc-empty { display: grid; }
 .fc[data-empty] .fc-out { display: none; }

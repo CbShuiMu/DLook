@@ -538,9 +538,22 @@ export async function create(app, route) {
       })
       : [...library.values()].filter(work => work.series?.id === series.id).map(work => ({ work, owned: true }));
     if (!entries.some(entry => entry.work.workno === workno) && (light ?? info)) entries.push({ work: light ?? api.normalize({ workno, ...info }), owned: true });
-    entries.sort((a, b) => (a.work.released || 0) - (b.work.released || 0) || a.work.workno.localeCompare(b.work.workno));
+    // Bought works first, then the ones still missing; each group in release order.
+    entries.sort((a, b) => Number(b.owned) - Number(a.owned) || (a.work.released || 0) - (b.work.released || 0) || a.work.workno.localeCompare(b.work.workno));
     let languages = {}, chosen = 'all';
-    const codeOf = work => languages[work.workno];
+    // The store lookup can miss works (unreleased, other sites, failed requests); the title
+    // usually says the edition (【简体中文版】, English, Hangul…), so fall back to it.
+    const titleLanguage = work => {
+      const title = [workTitle(work), ...Object.values(work.name ?? {})].filter(value => typeof value === 'string').join(' ');
+      if (/简体中文|簡體中文|简中|簡中/.test(title)) return 'CHI_HANS';
+      if (/繁體中文|繁体中文|繁中/.test(title)) return 'CHI_HANT';
+      if (/[\uac00-\ud7af]/.test(title)) return 'KO_KR';
+      if (/[\u3040-\u30ff]/.test(title)) return 'JPN';
+      if (/中文/.test(title)) return 'CHI_HANS';
+      if (/^[\x20-\x7e\u2018-\u201d\u2026\u00a0-\u00ff]+$/.test(title)) return 'ENG';
+      return null;
+    };
+    const codeOf = work => languages[work.workno] ?? titleLanguage(work);
     const matches = (work, value) => value === 'all' || (LANGUAGES.find(item => item.value === value)?.codes.includes(codeOf(work)) ??
       (value === 'other' && codeOf(work) && !LANGUAGES.some(item => item.codes.includes(codeOf(work)))));
     function row({ work, owned }) {

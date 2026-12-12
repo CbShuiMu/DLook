@@ -95,8 +95,8 @@ const recheckAfter = (work, now) => {
 const voiced = work => !work.workno.startsWith('BJ') && !work.voices?.length &&
   (['SOU', 'MOV', 'VCM'].includes(work.type) || ['sound', 'video'].includes(work.app));
 
-async function storeProduct(workno) {
-  const response = await fetch(`${STORE}/maniax/api/=/product.json?workno=${encodeURIComponent(workno)}`, { credentials: 'omit' });
+async function storeProduct(workno, credentials = 'omit') {
+  const response = await fetch(`${STORE}/maniax/api/=/product.json?workno=${encodeURIComponent(workno)}`, { credentials });
   if (!response.ok) throw new Error(`store product ${response.status}`);
   const data = await response.json();
   return Array.isArray(data) ? data[0] ?? null : null;
@@ -352,7 +352,7 @@ export function seriesWorks(workno) {
 
 // Language edition of each work (JPN, ENG, CHI_HANS, CHI_HANT, KO_KR…), from the store's
 // product API: translations name it in translation_info.lang, originals in their options.
-const STORE_LANGS = 'store-langs:v1';
+const STORE_LANGS = 'store-langs:v2';
 const LANG_CODES = ['JPN', 'ENG', 'CHI_HANS', 'CHI_HANT', 'KO_KR', 'SPA', 'GER', 'FRE', 'IND', 'ITA', 'POR', 'SWE', 'THA', 'VIE', 'RUS', 'ARA'];
 const languageOf = product => {
   const lang = product?.translation_info?.lang;
@@ -367,7 +367,12 @@ export async function storeLanguages(worknos) {
   const missing = [...new Set(worknos)].filter(workno => WORKNO.test(workno) && !(workno in cached));
   if (missing.length && navigator.onLine) {
     await pool(missing, 3, async workno => {
-      try { cached[workno] = languageOf(await storeProduct(workno)); } catch {}
+      // Anonymous lookups can come back empty (age gate / region); retry with the store
+      // cookies, and only remember real answers so a miss is asked again next time.
+      let product = await storeProduct(workno).catch(() => null);
+      if (!product) product = await storeProduct(workno, 'include').catch(() => null);
+      const code = product ? languageOf(product) : null;
+      if (code) cached[workno] = code;
     });
     await kv.put(STORE_LANGS, cached);
   }
