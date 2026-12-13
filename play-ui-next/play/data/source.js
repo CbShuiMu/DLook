@@ -195,9 +195,14 @@ const kindOf = name => {
  * Builds a browsable tree: { name, path, kind: 'folder', children } / { name, path, kind, hashname, playfile }.
  * `kind` comes from the playfile type when available.
  */
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+/** Folders first, then names in natural order (tr1, tr2 … tr10, tr11, not tr1, tr10, tr11, tr2). */
+export function naturalOrder(nodes) {
+  return (nodes ?? []).slice().sort((a, b) => (b?.type === 'folder') - (a?.type === 'folder') || collator.compare(String(a?.name ?? ''), String(b?.name ?? '')));
+}
 export function fileTree(data) {
   const playfile = data?.playfile ?? {};
-  const visit = (nodes, folder) => (nodes ?? []).map(node => {
+  const visit = (nodes, folder) => naturalOrder(nodes).map(node => {
     const path = folder ? `${folder}/${node.name}` : node.name;
     if (node?.type === 'folder') return { name: node.name, path, kind: 'folder', children: visit(node.children, path) };
     const file = playfile[node.hashname];
@@ -221,7 +226,7 @@ export async function catalog(workno, signal) {
   const found = new Set();
   const unitCount = Object.values(data.playfile).filter(file => ['audio', 'video'].includes(file?.type)).length;
   function visit(nodes, folder) {
-    for (const node of nodes) {
+    for (const node of naturalOrder(nodes)) {
       if (node?.type === 'folder' && Array.isArray(node.children)) visit(node.children, folder ? `${folder}/${node.name}` : node.name);
       const file = node?.type === 'file' && data.playfile[node.hashname];
       const kind = file?.type === 'audio' || file?.type === 'video' ? file.type : null;

@@ -20,7 +20,9 @@
 }
 .app[data-pass] { background: transparent; pointer-events: none; }
 .app[data-pass] > :is(.ambient, .stage, .sidebar) { display: none !important; }
-.app[data-pass] > :is(.tabbar, .pass-bar, .player-root, .overlays) { pointer-events: auto; }
+.app[data-pass] > :is(.tabbar, .pass-bar) { pointer-events: auto; }
+/* The player layer spans the whole screen: only its mini bar / open player take taps, never the empty layer over the official page. */
+.app[data-pass] > .player-root { pointer-events: none; }
 .app[data-pass] > .overlays { pointer-events: none; }
 .app[data-pass] > .overlays > * { pointer-events: auto; }
 

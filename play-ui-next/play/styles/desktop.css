@@ -250,3 +250,9 @@
 .app[data-mode="desktop"] .full[data-split][data-theater] .captions-pane .cue p + p, .full-art:fullscreen .captions-pane .cue p + p { color: rgba(255, 255, 255, .8); }
 .app[data-mode="desktop"] .full[data-split][data-theater] .captions-pane[data-empty],
 .full-art:fullscreen .captions-pane[data-empty] { display: none; }
+/* Between two cues there is no current line: single-line captions and subtitles on the video
+   show nothing until the next cue's own start time (the "current" index already points at it). */
+.app .full .captions-pane[data-mode="single"] .captions-out[data-gap] .cue,
+.app[data-mode="desktop"] .full[data-split] .captions-pane[data-mode="single"] .captions-out[data-gap] .cue,
+.app[data-mode="desktop"] .full[data-split][data-theater] .captions-pane .captions-out[data-gap] .cue[aria-current="true"],
+.full-art:fullscreen .captions-pane .captions-out[data-gap] .cue[aria-current="true"] { visibility: hidden !important; opacity: 0 !important; }
