@@ -107,18 +107,26 @@ function enableSafeAreas() {
  * host: the <dlook-next> element. asset(path): URL of a packaged file.
  * styles: optional { 'tokens.css': text, ... } — the Safari userscript inlines its CSS.
  */
+/** iPhone / iPad WebKit (iPadOS reports itself as a Mac with a touch screen). */
+export const mobileWebKit = () => /iPhone|iPad|iPod|EdgiOS|CriOS|FxiOS/.test(navigator.userAgent)
+  || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
 export async function start({ host, asset, extension, styles, version = 'dev', standalone: isStandalone = false }) {
   standalone = isStandalone;
   // Offline page: the offline library plus a way back to DLsite Play (opens in a new tab).
   const TABS = standalone
     ? [{ name: 'offline', icon: 'download', href: location.pathname }, { name: 'openPlay', icon: 'external', href: 'https://play.dlsite.com/' }]
     : PLAY_TABS;
-  if (extension && !standalone) {
+  // Edge on iPhone / iPad runs extensions without support for extension pages: the hidden
+  // storage frame takes over the whole tab (blank library / offline screens) and the offline
+  // page stays blank, so there the copies stay in the page's own storage like the userscript.
+  const extensionPages = extension && !mobileWebKit();
+  if (extension && !standalone && extensionPages) {
     // Offline copies live in the extension's own storage so they can be played without
     // reaching play.dlsite.com (see data/offline-store.js and play/offline.html).
     useBridge(asset('play/offline/bridge.html'), host.shadowRoot ?? host.attachShadow({ mode: 'open' }));
-    syncPrefs();
   }
+  if (extension && !standalone) syncPrefs();
   const shadow = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
   const root = document.documentElement;
   await Promise.all(STYLES.map(name => new Promise(resolve => {
@@ -223,7 +231,7 @@ export async function start({ host, asset, extension, styles, version = 'dev', s
   /* ---------------- app context shared with views */
   const bus = new EventTarget();
   const app = {
-    asset, extension, version, standalone, frame, stage, shadow, state, native, unread: false,
+    asset, extension, extensionPages, version, standalone, frame, stage, shadow, state, native, unread: false,
     mode,
     go, back, replace: href => go(href, { replace: true }),
     on: (name, listener) => { const wrapped = () => listener(); bus.addEventListener(name, wrapped); return () => bus.removeEventListener(name, wrapped); },
@@ -282,6 +290,18 @@ export async function start({ host, asset, extension, styles, version = 'dev', s
     return controller;
   }
 
+  function failedView(route, error) {
+    const detail = `${route.name} · ${error?.name ?? 'Error'}: ${error?.message ?? error}`.slice(0, 300);
+    const useOfficial = () => { root.setAttribute('data-dn-pass', ''); frame.setAttribute('data-pass', ''); };
+    const node = h('section', { class: 'page view view-failed' },
+      h('div', { class: 'scroller' }, h('div', { class: 'content' },
+        kit.emptyState('warning', t('viewFailed'), detail,
+          h('div', { class: 'failed-actions' },
+            kit.pill('sync', t('reload'), () => location.reload()),
+            kit.pill('external', t('useOfficialUi'), useOfficial, { tone: 'soft' }))))));
+    return { node, stale: true, destroy() {} };
+  }
+
   async function render(route, { direction = 'auto' } = {}) {
     const token = ++renderToken;
     const previousRoute = currentRoute;
@@ -303,9 +323,9 @@ export async function start({ host, asset, extension, styles, version = 'dev', s
     } catch (error) {
       console.error('[DLook Next] view failed', error);
       if (token !== renderToken) return;
-      root.setAttribute('data-dn-pass', '');
-      frame.setAttribute('data-pass', '');
-      return;
+      // Show what failed instead of silently handing over to the official screen (which may
+      // itself fail to load), with a way to retry or to use the official screen anyway.
+      controller = failedView(route, error);
     }
     if (token !== renderToken) return;
     if (controller.passthrough) {

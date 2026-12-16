@@ -17,7 +17,7 @@ export async function create(app) {
   // On play.dlsite.com (extension): point to the extension's own offline page, which opens
   // without a network connection or access to DLsite.
   const ext = globalThis.browser ?? globalThis.chrome;
-  const pageLink = app.extension && !app.standalone && ext?.runtime?.getURL
+  const pageLink = app.extension && app.extensionPages && !app.standalone && ext?.runtime?.getURL
     ? h('div', { class: 'offline-page-card glass-card' },
       h('div', { class: 'storage-icon' }, icon('wifiOff')),
       h('p', { class: 'offline-page-text', text: t('offlinePageHint') }),

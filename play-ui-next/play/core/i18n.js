@@ -204,7 +204,7 @@ Object.assign(zhCN, {
   notPlayable: '这部作品不支持在 Play 上浏览', notPlayableHint: '游戏和软件需要下载后在电脑上运行。', openOfficialReader: '这本书需要用官方阅读器打开，已切换到官方页面，点击文件即可阅读。', notOwned: '未购买',
   select: '选择', selectAll: '全选', deselectAll: '取消全选', selectedCount: n => `已选 ${n} 部`, changeStatus: '观看状态', markCompleted: '标记为已看完', markUnwatched: '标记为未看',
   addedMany: (n, list) => `已将 ${n} 部作品加入「${list}」`, noAudioSelected: '播放列表只能添加音声作品', collectingTracks: n => `正在把 ${n} 部音声的曲目加入播放列表…`, addedTracks: (n, list) => `已将 ${n} 首曲目加入「${list}」`,
-  addToPlaylistHint: n => `将 ${n} 部音声的全部曲目加入`, statusChanged: n => `已更改 ${n} 部作品的观看状态`, tags: '标签', failedCount: n => `${n} 个失败`,
+  addToPlaylistHint: n => `将 ${n} 部音声的全部曲目加入`, statusChanged: n => `已更改 ${n} 部作品的观看状态`, tags: '标签', viewFailed: '页面加载失败', reload: '重新加载', useOfficialUi: '使用官方界面', failedCount: n => `${n} 个失败`,
   quality: '清晰度', qualityAuto: '自动', qualityLocked: q => `已锁定 ${q}`, exitFullscreen: '退出全屏', played: '已播完',
 });
 Object.assign(zhTW, {
@@ -214,7 +214,7 @@ Object.assign(zhTW, {
   notPlayable: '這部作品不支援在 Play 上瀏覽', notPlayableHint: '遊戲和軟體需要下載後在電腦上執行。', openOfficialReader: '這本書需要用官方閱讀器開啟，已切換到官方頁面，點擊檔案即可閱讀。', notOwned: '未購買',
   select: '選擇', selectAll: '全選', deselectAll: '取消全選', selectedCount: n => `已選 ${n} 部`, changeStatus: '觀看狀態', markCompleted: '標記為已看完', markUnwatched: '標記為未看',
   addedMany: (n, list) => `已將 ${n} 部作品加入「${list}」`, noAudioSelected: '播放清單只能加入音聲作品', collectingTracks: n => `正在把 ${n} 部音聲的曲目加入播放清單…`, addedTracks: (n, list) => `已將 ${n} 首曲目加入「${list}」`,
-  addToPlaylistHint: n => `將 ${n} 部音聲的全部曲目加入`, statusChanged: n => `已變更 ${n} 部作品的觀看狀態`, tags: '標籤', failedCount: n => `${n} 個失敗`,
+  addToPlaylistHint: n => `將 ${n} 部音聲的全部曲目加入`, statusChanged: n => `已變更 ${n} 部作品的觀看狀態`, tags: '標籤', viewFailed: '頁面載入失敗', reload: '重新載入', useOfficialUi: '使用官方介面', failedCount: n => `${n} 個失敗`,
   quality: '畫質', qualityAuto: '自動', qualityLocked: q => `已鎖定 ${q}`, exitFullscreen: '離開全螢幕', played: '已播完',
 });
 Object.assign(en, {
@@ -224,7 +224,7 @@ Object.assign(en, {
   notPlayable: 'This work cannot be browsed on Play', notPlayableHint: 'Games and software run on a computer after downloading.', openOfficialReader: 'This book opens in the official reader. Switched to the official page: tap the file to read.', notOwned: 'Not owned',
   select: 'Select', selectAll: 'Select all', deselectAll: 'Deselect all', selectedCount: n => `${n} selected`, changeStatus: 'Watch status', markCompleted: 'Mark as finished', markUnwatched: 'Mark as unwatched',
   addedMany: (n, list) => `Added ${n} works to “${list}”`, noAudioSelected: 'Only audio works can go into a playlist', collectingTracks: n => `Adding the tracks of ${n} audio works…`, addedTracks: (n, list) => `Added ${n} tracks to “${list}”`,
-  addToPlaylistHint: n => `Add every track of ${n} audio works`, statusChanged: n => `Updated the status of ${n} works`, tags: 'Tags', failedCount: n => `${n} failed`,
+  addToPlaylistHint: n => `Add every track of ${n} audio works`, statusChanged: n => `Updated the status of ${n} works`, tags: 'Tags', viewFailed: 'This page failed to load', reload: 'Reload', useOfficialUi: 'Use the official screen', failedCount: n => `${n} failed`,
   quality: 'Quality', qualityAuto: 'Auto', qualityLocked: q => `Locked to ${q}`, exitFullscreen: 'Exit full screen', played: 'Finished',
 });
 Object.assign(ja, {
@@ -234,7 +234,7 @@ Object.assign(ja, {
   notPlayable: 'この作品は Play で閲覧できません', notPlayableHint: 'ゲームやソフトはダウンロードしてパソコンで起動してください。', openOfficialReader: 'この本は公式ビューアで開きます。公式ページに切り替えました。ファイルをタップして読んでください。', notOwned: '未購入',
   select: '選択', selectAll: 'すべて選択', deselectAll: '選択解除', selectedCount: n => `${n} 件選択中`, changeStatus: '視聴状態', markCompleted: '視聴済みにする', markUnwatched: '未視聴にする',
   addedMany: (n, list) => `${n} 件を「${list}」に追加しました`, noAudioSelected: 'プレイリストには音声作品のみ追加できます', collectingTracks: n => `${n} 件の音声のトラックを追加しています…`, addedTracks: (n, list) => `${n} トラックを「${list}」に追加しました`,
-  addToPlaylistHint: n => `${n} 件の音声の全トラックを追加`, statusChanged: n => `${n} 件の視聴状態を変更しました`, tags: 'ジャンル', failedCount: n => `${n} 件失敗`,
+  addToPlaylistHint: n => `${n} 件の音声の全トラックを追加`, statusChanged: n => `${n} 件の視聴状態を変更しました`, tags: 'ジャンル', viewFailed: 'ページを読み込めませんでした', reload: '再読み込み', useOfficialUi: '公式画面を使う', failedCount: n => `${n} 件失敗`,
   quality: '画質', qualityAuto: '自動', qualityLocked: q => `${q} に固定`, exitFullscreen: '全画面を終了', played: '再生済み',
 });
 Object.assign(ko, {
@@ -244,7 +244,7 @@ Object.assign(ko, {
   notPlayable: '이 작품은 Play에서 볼 수 없습니다', notPlayableHint: '게임과 소프트웨어는 다운로드 후 PC에서 실행하세요.', openOfficialReader: '이 책은 공식 뷰어로 열립니다. 공식 페이지로 전환했으니 파일을 눌러 읽으세요.', notOwned: '미구매',
   select: '선택', selectAll: '전체 선택', deselectAll: '선택 해제', selectedCount: n => `${n}개 선택됨`, changeStatus: '시청 상태', markCompleted: '시청 완료로 표시', markUnwatched: '미시청으로 표시',
   addedMany: (n, list) => `${n}개 작품을 「${list}」에 추가했습니다`, noAudioSelected: '플레이리스트에는 음성 작품만 추가할 수 있습니다', collectingTracks: n => `음성 ${n}개의 트랙을 추가하는 중…`, addedTracks: (n, list) => `${n}개 트랙을 「${list}」에 추가했습니다`,
-  addToPlaylistHint: n => `음성 ${n}개의 모든 트랙 추가`, statusChanged: n => `${n}개 작품의 시청 상태를 변경했습니다`, tags: '태그', failedCount: n => `${n}개 실패`,
+  addToPlaylistHint: n => `음성 ${n}개의 모든 트랙 추가`, statusChanged: n => `${n}개 작품의 시청 상태를 변경했습니다`, tags: '태그', viewFailed: '페이지를 불러오지 못했습니다', reload: '새로고침', useOfficialUi: '공식 화면 사용', failedCount: n => `${n}개 실패`,
   quality: '화질', qualityAuto: '자동', qualityLocked: q => `${q} 고정`, exitFullscreen: '전체 화면 종료', played: '재생 완료',
 });
 

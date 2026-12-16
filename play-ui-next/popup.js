@@ -33,7 +33,12 @@ const disclosureLabels = {
   ko: 'DLsite의 DLook 장바구니 링크는 제휴 링크입니다. 가격은 동일합니다.',
   th: 'ลิงก์ตะกร้าของ DLook บน DLsite เป็นลิงก์แอฟฟิลิเอต ราคาไม่เปลี่ยนแปลง',
 };
-offline.addEventListener('click', () => { chrome.tabs.create({ url: chrome.runtime.getURL('play/offline.html') }); window.close(); });
+// Edge on iPhone / iPad cannot show extension pages: open the offline library inside Play instead.
+const mobileWebKit = /iPhone|iPad|iPod|EdgiOS|CriOS|FxiOS/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+offline.addEventListener('click', () => {
+  chrome.tabs.create({ url: mobileWebKit ? 'https://play.dlsite.com/settings#dlook-offline' : chrome.runtime.getURL('play/offline.html') });
+  window.close();
+});
 // Lets the user turn off the redesigned DLsite Play UI; open Play tabs reload with the native UI.
 const playEnabled = document.querySelector('#play-enabled');
 const playLabel = document.querySelector('#play-label');

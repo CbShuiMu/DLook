@@ -416,3 +416,6 @@
   .select-action { flex-direction: column; gap: 3px; min-height: 52px; padding: 6px 4px; border-radius: 14px; justify-content: center; }
   .select-action .pill-label { font-size: 11.5px; line-height: 1.2; text-align: center; white-space: normal; }
 }
+.view-failed .content { min-height: 70vh; display: grid; place-items: center; }
+.view-failed .empty p { word-break: break-word; font-family: ui-monospace, monospace; font-size: 12px; }
+.failed-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
