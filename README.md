@@ -66,7 +66,7 @@ Download the files for your platform from [GitHub Releases](https://github.com/C
 
 After you sign in to DLsite Play, DLook provides bottom navigation for Library, My lists, Playlists, Offline, and Settings. Purchased audio that supports online playback can be saved temporarily, one track at a time, while connected. Play saved tracks from “Offline” in the same browser when disconnected. Safari's Userscripts also needs permission to run on `play.dlsite.com`.
 
-[Extension source](play-ui-next) · [Historical low API (Chinese)](docs/price-lows-api.md)
+[Historical low API (Chinese)](docs/price-lows-api.md)
 
 ### Three price card states
 
